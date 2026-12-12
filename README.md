@@ -39,28 +39,39 @@ Write long-form documents with headings, lists, tables, images and links. Find
 and replace across the open document or every document; insert images with an
 automatic size budget; export to Word (`.docx`), Markdown, HTML, plain text or
 PDF; import Word documents with headings, runs, lists, tables and pictures,
-plus AbiWord, RTF, Markdown, EPUB and OpenDocument, and export to genuine `.doc`,
-`.odt`/`.fodt`, `.rtf` or `.epub` instead of only the native `.docx`.
+plus AbiWord (`.abw`/`.zabw`), RTF, Markdown, EPUB and OpenDocument. Export to
+genuine `.doc`, `.odt`/`.fodt`, `.rtf` or `.epub` as well as `.docx`. Legacy DOC
+export preserves common run formatting, tables and inline PNG/JPEG pictures.
 
 ### Sheets
 
 Build workbooks with formulas, named ranges, cross-sheet references, formats,
 borders, merged cells, frozen rows, conditional formatting and list/number
-validation. Import styled `.xlsx`, `.xls`, `.ods` or `.csv` files and export
-workbooks with styles, merges, rules, validation, formulas and real charts to
-`.xlsx`, `.xls`, `.ods` or `.fods`. The grid supports Excel reference bounds (1,048,576 × 16,384) with
+validation. Import `.xlsx`, `.xls`, `.ods`, `.csv` and typed `.dif` values, plus
+supported records from XLSB, DBF, Lotus WK1 and SYLK files. Export styled data,
+formulas and merges to `.xlsx`, `.xls` or `.ods`/`.fods`; XLSX also carries
+supported conditional rules, validation and live charts. Chart types include
+column, stacked column, bar, line, area, pie, doughnut and scatter.
+
+The grid supports Excel reference bounds (1,048,576 rows × 16,384 columns) with
 row/column windows and sparse export. Filled data and dense operations have
-explicit resource budgets. PDF and CSV export are included.
+explicit resource budgets. Legacy XLS retains its own 65,536 × 256 bounds and
+refuses out-of-bounds export. PDF and CSV export are included.
 
 ### Slides
 
 Create decks with a deck master, per-layout overrides, rich text, images, tables,
 element builds and transitions. Present in a separate presenter window with
 speaker notes, next-slide preview and a timer. Export to PowerPoint (`.pptx`),
-legacy PowerPoint (`.ppt`/`.pps`), OpenDocument (`.odp`/`.fodp`), PDF or HTML; import PowerPoint and ODP decks
-with themes, layouts and grouped pictures from the home screen, or open a PDF
-or image set there. PDF text rotation and inert form values remain editable;
-Visio drawings import common vector geometry and text.
+legacy PowerPoint (`.ppt`/`.pps`), OpenDocument (`.odp`/`.fodp`), PDF or HTML.
+Native PPT/PPS exports retain editable text and PNG/JPEG pictures; tables become
+text boxes, and notes, builds and transitions are omitted with a notice.
+
+Import PowerPoint and ODP decks from the home screen, or open a PDF or image set
+there. PDF text rotation and text/choice/checkbox/radio values remain editable;
+exports flatten form values. Import common Visio (`.vsdx`) and OpenDocument
+Drawing (`.odg`) geometry as SVG image layers, with editable text. Drawing
+geometry and layout support are partial.
 
 ### Photos
 
@@ -111,7 +122,7 @@ the supported platform; Linux x64 is a source build. The detailed guide is
    that Windows marks as blocked, right-click it → **Properties** → **Unblock**
    before extracting; the build script is otherwise still a downloaded file.
 2. Open the source folder and double-click **`build.cmd`**.
-3. Wait while it installs the lockfile dependencies, runs the 103-test suite and
+3. Wait while it installs the lockfile dependencies, runs the regression suite and
    builds both outputs. The first build usually takes 5–10 minutes.
 4. The console prints the paths and offers to open the build folder.
 
@@ -141,7 +152,6 @@ writing the credential in plain text.
 | `dist\office\Quartet Office.exe` | Portable app; no installer |
 | `dist\office\win-unpacked\Quartet Office.exe` | Unpacked app |
 | `dist\installers\office\Quartet Office Setup 3.1.0.exe` | Per-user installer with Start Menu and optional Open With entries |
-
 | `dist/linux/quartet-office-3.1.0-x86_64.AppImage` | Linux source build; no installer |
 | `dist/linux/linux-unpacked/quartet-office` | Unpacked Linux app (console output works here) |
 
@@ -159,10 +169,12 @@ There is no certificate to buy and no signing step.
 
 ### Updating
 
-From a clone, run `git pull` and double-click `build.cmd` again. If you used a
-ZIP, extract the newer version to a new folder and build there. Your profile in
-`%APPDATA%\Quartet Office` is not touched by either the build or the source
-folder. Back it up from the rail before a major change if the files matter.
+From a clone, run `git pull`, then double-click `build.cmd` on Windows or run
+`./build.sh` on Linux. If you used a ZIP, extract the newer version to a new
+folder and build there. Launch the newly built executable or AppImage. Your
+profile is separate from the build and source folders: `%APPDATA%\Quartet Office`
+on Windows, or `~/.config/Quartet Office` on Linux. Back it up from the rail
+before a major change if the files matter.
 
 ## Where your data lives
 
@@ -177,6 +189,12 @@ folder. Back it up from the rail before a major change if the files matter.
 
 On Linux the profile is `~/.config/Quartet Office`; `photos/`, `backups/`,
 `versions/` and `connectors.json` sit under it in the same way.
+
+Documents, workbooks and decks share a **64 MiB desktop storage budget**; browser
+preview uses 5 MiB. Photos keep their separate disk store. The storage meter
+shows usage, and file creation refuses over-budget payloads without leaving an
+empty file entry. Macro-enabled Office files can preserve an opaque VBA project
+up to 16 MiB within the overall budget; VBA is never executed.
 
 Connector credentials are encrypted at rest with your OS user account (DPAPI on
 Windows, the system keyring on Linux). They are not included in automatic
@@ -202,8 +220,10 @@ opening a public issue with details or credentials.
 
 ## Known limitations
 
-Quartet is deliberately a focused local desktop suite, not a replacement for
-every Microsoft Office feature:
+Quartet is a focused local desktop suite. It does not cover every LibreOffice
+or Microsoft Office format and feature. See the
+[compatibility matrix](docs/COMPATIBILITY.md) for format-specific fidelity and
+resource budgets.
 
 - Windows 10/11 x64 is the supported platform. Linux x64 builds from source as
   an AppImage, without an installer, Start Menu entry or file associations.
@@ -214,12 +234,21 @@ every Microsoft Office feature:
 - DOCX/PPTX/XLSX/ODF import is structural, not lossless. Themes, masters,
   effects, SmartArt and unsupported media may be dropped or reported. Legacy
   `.doc`/`.ppt` keep more formatting and pictures but still not every effect.
-- A genuine PowerPoint 97 `.ppt` writer is not offered; Slides exports `.pptx`
-  or `.odp`. The `.doc` writer is text only; use `.docx` or `.odt` for
-  formatting, tables and pictures. ODF, RTF and EPUB cannot carry VBA.
-- PDF import keeps positioned text, forms and notes, but rotated glyphs, live
-  form behaviour and some annotation appearance are approximate. Only the
-  Standard PDF security handler is supported.
+- Native DOC and PPT/PPS export preserve common content, with named limits.
+  Advanced Word layout, merged DOC table cells, PPT table structure and legacy
+  presentation effects are incomplete. ODF, RTF and EPUB cannot carry VBA;
+  macro-enabled OOXML preserves VBA bytes without execution or signatures.
+- PDF import keeps positioned text, rotation, inert form values and notes.
+  Complex fonts, graphics and annotation appearances can differ. Up to 1,000
+  selected pages import within resource budgets; larger inputs request a
+  smaller range. Only the Standard PDF security handler is supported. PDF
+  actions/scripts never run, and exported form values are flattened.
+- Modern iWork files depend on embedded PDF previews, rather than native IWA
+  editing. WordPerfect import primarily extracts paragraphs. WPS, HWP, PUB,
+  legacy VSD, databases and a dedicated formula-document editor are unsupported.
+- Spreadsheet formulas, charts and drawing geometry remain subsets of the
+  source formats. VSDX/ODG vector layers are not individually editable shapes;
+  advanced routing, custom geometry and live diagram behavior are incomplete.
 - There is no real-time collaboration, cloud storage or automatic updater yet.
   Pull the latest source and rebuild to update.
 - “Office” in the product name is descriptive; Quartet Office is not affiliated
