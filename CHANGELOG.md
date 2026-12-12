@@ -4,23 +4,36 @@
 
 ### Added
 
+- AbiWord `.abw`/`.zabw`, typed `.dif`, and basic `.vsdx` import, with safe
+  bounded parsing and explicit skipped-feature reports.
+- Excel reference bounds with sparse XLSX/ODS serialization, full-column basic
+  aggregates, additional math/logical functions, and scatter/doughnut charts.
+- Editable inert PDF text/choice/checkbox/radio values, rotated text across
+  editor/presenter/export, and up to 1,000 selected pages within resource budgets.
+- A 64 MiB desktop document operating budget, atomic file creation on quota
+  failure, and opaque VBA project preservation up to 16 MiB. Browser preview
+  retains 5 MiB; macro execution remains disabled.
+- Packaged compatibility smoke checks for real form controls, dense text, larger
+  VBA payloads, format registration and full-size sparse scrolling/export.
+
+
 - The Slides home screen now has *Open file*, *Import PPTX*, *PDF pages* and
   *Images* next to *New deck*, matching Docs and Sheets. The same actions stay
   in the editor's Insert tab.
 - Docs writes real `.doc` (Word 97), `.odt`/`.fodt`, `.rtf` and `.epub` files
   and reads all of them back, so an imported document can leave in another
-  format. The `.doc` writer is text only (paragraphs, list markers and table
-  cells); use `.docx` or `.odt` for runs, tables and pictures. `.docx` remains
+  format. .doc export now preserves common Word 97 runs, tables and inline PNG/JPEG
+  pictures. `.docx` remains
   the native Word export; `.docm` carries a preserved VBA project.
 - Sheets writes real `.xls` (BIFF8), `.ods`/`.fods` and `.xlsx`/`.xlsm` files.
   An imported `.xls`, `.xlsb`, `.ods`, `.csv` or `.xlsx` workbook can export to
   any of them. `.xls` formulas are decoded from BIFF tokens for common
   functions and references; an unknown token keeps its cached value instead of
   inventing a formula.
-- Slides writes real `.odp`/`.fodp` and `.pptx`/`.pptm` files, including
+- Slides writes real `.ppt`/`.pps`, `.odp`/`.fodp` and `.pptx`/`.pptm` files, including
   positioned PDF text. An imported `.ppt`, `.odp` or `.pptx` deck can export to
-  either. A genuine `.ppt` writer is not offered; the UI does not rename a
-  newer format to pretend otherwise.
+  any of them. Native PPT/PPS preserve text and pictures; tables become
+  editable text boxes and notes/builds/transitions are omitted with a notice.
 - Word 97-2003 (`.doc`, `.dot`) import now keeps run formatting (bold, italic,
   underline, strike, size, colour, highlight, alignment, indents), tables and
   inline OfficeArt pictures as well as paragraphs and field results.
@@ -35,7 +48,7 @@
   preview PDF. Macro-enabled templates (`.xltm`, `.potm`) open through the same
   picker as their parents. `.odg` vectors and `.wpd` formatting are named as
   skipped instead of invented.
-- The Sheets grid is 10,000 × 256 with a 90-row DOM window and spacers for the
+- The Sheets grid is 1,048,576 × 16,384 with row/column DOM windows and compressed spacers for the
   real scroll height. The old 400 × 60 ceiling is gone from every reader.
 - Excel charts import as live chart objects (bar, column, line, area, pie) and
   export as real `xl/charts/chartN.xml` plus a drawing anchor. Chart XML reads
@@ -43,7 +56,7 @@
 - VBA is preserved, never run. A macro-enabled container keeps its
   `vbaProject.bin` as opaque bytes in the file payload, and OOXML export writes
   it back with the macro content type and relationship (`.docm`/`.xlsm`/`.pptm`).
-  A project over 2 MB is refused rather than truncated.
+  A project over 16 MiB is refused rather than truncated.
 - PDF import keeps exact page geometry: each text line becomes an editable,
   positioned text box with its size, colour and alignment. Text, free-text,
   note, link and widget annotations, field values and clipping paths import too.
@@ -78,7 +91,7 @@
 - ODS export now declares `xmlns:of`, so LibreOffice evaluates an exported
   `table:formula` such as `=SUM(B2:B2)*2` instead of showing an error.
 - Legacy `.xls`, `.xlsb`, `.dbf`, `.wk1`, `.slk`, `.ods`, `.csv` and `.tsv`
-  readers accept the new 10,000 × 256 ceiling instead of silently cutting data
+  readers accept the Excel reference bounds instead of silently cutting data
   at row 400 or column 60.
 - The theme control says "Match the system theme" and "Following the system
   theme". On Linux it no longer says it follows a Windows setting.

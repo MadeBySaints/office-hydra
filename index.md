@@ -3,18 +3,18 @@
 Where everything lives. Architecture and reasoning are in `wiki.md`; rules and
 commands in `AGENTS.md`.
 
-Last verified: 2026-12-12 · scrolling regressions checked · v3.1.0 · one app with Docs/Sheets/Slides/Photos tabs
+Last verified: 2026-12-12 · office compatibility expansion checked · v3.1.0 · one app with Docs/Sheets/Slides/Photos tabs
 (Windows supported; Linux x64 is a source-built AppImage), shell navigation
 guard, contained asset
 protocol, CSP and honest save-failure state, storage meter, keyboard baseline,
 CI checks (including a clean-runner installer acceptance), undo/redo, growable
 sheets, merges/formats, NSIS installer target,
-named ranges, Excel-style formula errors with a 60-case suite, per-range data
-validation, a 10,000 × 256 sheet grid with 90-row windowing, XLSX/ODS/XLS
+named ranges, Excel-style formula errors with a formula suite, per-range data
+validation, a 1,048,576 × 16,384 sheet grid with 90-row windowing, XLSX/ODS/XLS
 import/export with freeze panes, conditional rules, merges, validation and live
 charts, DOCX and genuine DOC/ODT FODT RTF EPUB import and export, Docs safe
 links/image budget/table tools/find options, per-layout deck master, slide
-tables, presenter view, PPTX/ODP/FODP export, PPTX timing/theme import,
+tables, presenter view, PPTX/PPT/PPS/ODP/FODP export, PPTX timing/theme import,
 PDF import with exact positioned text, forms/notes and Standard-handler
 decryption, VBA preservation without execution, per-file version history, global
 file search, Photos with
@@ -37,8 +37,8 @@ Quartet Office/
 ├─ docs/screenshots/          Seeded live screenshots used by README.md
 ├─ docs/SIGNING.md            Windows signing options, current prices and the unsigned-release runbook
 ├─ js/                        Renderer (no build step, loaded in order by index.html)
-├─ test/*.test.js             node:test suites: 298 tests — ZIP, DOCX, PPTX, PDF (encryption), ODF, flat ODF, RTF, EPUB, legacy formats, 60 formulas, chart XML, format writers, VBA, migration, paths, single-app packaging, source build, format picker, layout fixtures, release docs, installer and Linux CI
-├─ test/fixtures/             Real sample DOCX, XLSX, PPTX, PDF, CSV, text, HTML, Markdown, ODF, RTF, EPUB and legacy Office files plus their generators
+├─ test/*.test.js             node:test suites: compatibility regression tests — ZIP, DOCX, PPTX, PDF (encryption), ODF, flat ODF, RTF, EPUB, legacy formats, formula cases, chart XML, format writers, VBA, migration, paths, single-app packaging, source build, format picker, layout fixtures, release docs, installer and Linux CI
+├─ test/fixtures/             Real sample DOCX, XLSX, PPTX, PDF, CSV, DIF, ODF, RTF, EPUB and legacy Office files plus their generators
 ├─ .github/workflows/checks.yml  CI: syntax, tests, portable artifact
 ├─ .github/workflows/installers.yml  CI: the installer on a clean runner; marks the installer card
 ├─ .github/workflows/linux.yml  CI: the Linux AppImage on a clean Ubuntu runner
@@ -60,7 +60,7 @@ the first paint already has the right theme, and it is a file (not an inline
 script) because `index.html` carries a `script-src 'self'` CSP.
 
 Load order matters (`index.html` bottom): migrate → shared → formula → zip →
-vba → docx → pptx → home → charts → bridge → docs → sheets → slides →
+vba → pdf-forms → docx → pptx → home → charts → bridge → docs → sheets → slides →
 importers → format readers → writers → connectors → fabric → photos.
 `migrate.js` must come before `shared.js` because `migrate()` runs during
 startup; `formula.js` is used by `sheets.js`; `zip.js` comes after `shared.js`
@@ -79,13 +79,13 @@ a macro project; `writers.js` loads after the shape modules it consumes.
 | `js/formats/dbf.js` | `App.formats` | dBase III/IV `.dbf` reader: field names become the first row; memos, indexes and formatting are skipped |
 | `js/formats/wk1.js` | `App.formats` | Lotus 1-2-3 `.wk1` reader: numbers, labels and cached formula results |
 | `js/formats/slk.js` | `App.formats` | SYLK `.slk` reader: quoted strings and cell values |
-| `js/formats/legacy-sheets.js` | `App.formats.legacySheets` | Shared 10,000 × 256 workbook creation for the legacy spreadsheet readers |
+| `js/formats/legacy-sheets.js` | `App.formats.legacySheets` | Shared Excel-bounded workbook creation for the legacy spreadsheet readers |
 | `js/formats/pdf.js` | `App.pdfEdit` | Dependency-free PDF reader: xref tables/streams, page tree, Flate content, ToUnicode/WinAnsi fonts, image XObjects, clipping paths and annotations; turns each text line into a positioned `slide.texts` box with size/colour/alignment, pictures into placed layers and painted paths into SVG; tested by `test/pdf.test.js` |
 | `js/formats/pdfcrypt.js` | `App.pdfCrypt` | Standard security handler: MD5/RC4, SHA-2 and AES-CBC for R2–R6, empty or entered user/owner password; tested by `test/pdfcrypt.test.js` |
-| `js/formats/writers.js` | `App.formats.writers` | Genuine writers for ODT/FODT, ODS/FODS, ODP/FODP, RTF, EPUB, Word 97 `.doc` and BIFF8 `.xls`; DOM-free, reads HTML/deck/workbook shapes and is read back by the existing readers in `test/writers.test.js` |
+| `js/formats/writers.js` | `App.formats.writers` | Genuine writers for ODT/FODT, ODS/FODS, ODP/FODP, RTF, EPUB, Word 97 `.doc`, PowerPoint `.ppt`/`.pps` and BIFF8 `.xls`; DOM-free, reads HTML/deck/workbook shapes and is read back by the existing readers in `test/writers.test.js` |
 | `js/formats/vba.js` | `App.formats.vba` | Finds, validates and base64-stores `vbaProject.bin`; attaches the bytes, content type and relationship to OOXML output. Never parses or runs VBA |
 | `js/formats/flat-odf.js` | `App.formats.flatOdf` | Flat ODF (`.fodt/.fods/.fodp`) reader that reuses the ODF reader on the single XML document |
-| `js/formats/odg.js` | `App.formats.odg` | ODF drawing (`.odg`) reader: drawing pages to slides, text boxes and picture geometry; vectors are counted and skipped |
+| `js/formats/odg.js` | `App.formats.odg` | ODF drawing (`.odg`) reader: drawing pages to slides, text boxes and picture geometry; common vectors import as SVG; unsupported geometry is reported |
 | `js/formats/iwork.js` | `App.formats.iwork` | Pages/Numbers/Keynote reader: legacy `index.xml` text and modern IWA packages through their embedded `preview.pdf` |
 | `js/formats/wpd.js` | `App.formats.wpd` | WordPerfect 5.x/6+ paragraph extractor; formatting is skipped |
 | `js/importers.js` | `App.importers` | One picker and registry for non-native formats: extension → reader, bytes or ZIP entries from `quartet:format-pick`, shared XML/media/CSV helpers. Built-in readers: Word, Excel and PowerPoint containers (including macro-enabled and template extensions), plain text, HTML and CSV/TSV. New readers register themselves from `js/formats/` |
@@ -102,8 +102,8 @@ a macro project; `writers.js` loads after the shape modules it consumes.
 | `js/charts.js` | `App.Charts` | SVG chart rendering (column/bar/line/area/pie) from a spec, `dataUrl()` for embedding, plus dependency-free `fromChartXml` / `chartXml` / `drawingXml` for XLSX round trips |
 | `js/bridge.js` | `App.Bridge` | Sheet range → Doc/Slides, chart → Doc/Slides, share/open a file; always inserts in place in the current tab |
 | `js/docs.js` | `App.apps.docs` | Document editor: contenteditable title/body, ribbon commands, H1–H3, safe links, image insert with a 1600 px/650 KB fit and 3 MB document budget, table insert plus a row/column/merge/split/header/width toolbar with snapshot undo, page setup (margins, header/footer, page numbers), find & replace (match case, whole word, this/all documents, jump to hit), import (.txt/.md/.html, `.docx`, `.doc`, `.odt`, `.rtf`, `.epub` and flat ODF), export (`.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, `.epub`, `.md`, PDF, `.html`, `.txt`), VBA preservation through `.docm`, print, word count, autosave |
-| `js/sheets.js` | `App.apps.sheets` | Growable 10,000 × 256 grid with a 90-row window, insert/delete row or column with reference shifting, merges, fills, borders, number/date formats, named ranges, widths/heights, range selection, formula engine, cross-sheet refs, sort, freeze, conditional formatting, data validation, tabs, live charts (column/stacked/bar/line/area/pie), CSV/XLSX/ODS/XLS import and export (formulas and chart parts round-trip), PDF, snapshot undo, and `rangeTable()` / `listCharts()` / `chartSvg()` / `importEntries()` for the bridge and smoke |
-| `js/slides.js` | `App.apps.slides` | Deck editor: home open/import actions (Open file, Import PPTX, PDF pages, Images) shared with the Insert tab, slides, thumbnails, notes, accents, per-slide layouts, deck themes, deck master plus per-layout overrides, rich text, free-placed images, editable positioned `slide.texts` boxes, tables, slide numbers, builds, transitions, presenter window, sorter, chart slides, PDF import with exact text geometry/forms/notes, `.pptx`/`.ppt`/`.odp` import, snapshot undo, PPTX/ODP/FODP/PDF/HTML export, VBA preservation through `.pptm` |
+| `js/sheets.js` | `App.apps.sheets` | Growable 1,048,576 × 16,384 grid with row/column windows, insert/delete row or column with reference shifting, merges, fills, borders, number/date formats, named ranges, widths/heights, range selection, formula engine, cross-sheet refs, sort, freeze, conditional formatting, data validation, tabs, live charts (column/stacked/bar/line/area/pie/doughnut/scatter), CSV/XLSX/ODS/XLS import and export (formulas and chart parts round-trip), PDF, snapshot undo, and `rangeTable()` / `listCharts()` / `chartSvg()` / `importEntries()` for the bridge and smoke |
+| `js/slides.js` | `App.apps.slides` | Deck editor: home open/import actions (Open file, Import PPTX, PDF pages, Images) shared with the Insert tab, slides, thumbnails, notes, accents, per-slide layouts, deck themes, deck master plus per-layout overrides, rich text, free-placed images, editable positioned `slide.texts` boxes, tables, slide numbers, builds, transitions, presenter window, sorter, chart slides, PDF import with exact text geometry/forms/notes, `.pptx`/`.ppt`/`.odp` import, snapshot undo, PPTX/PPT/PPS/ODP/FODP/PDF/HTML export, VBA preservation through `.pptm` |
 | `js/connectors.js` | `App.Connectors` | Connectors view: BYOC Discord (bot token or channel webhook), a Slack/Microsoft Teams/generic HTTPS webhook (Adaptive Card for Teams) and an SMTP mail account with a send form; save/test/forget, server and channel pickers, message send; talks only to `window.desktop.connectors` / `.hooks` / `.mail` |
 | `js/presenter.js` | — | Presenter-window renderer: mirrors slide state, builds, notes and timer over `BroadcastChannel`, sends next/prev/end to the audience |
 | `js/photos.js` | `App.apps.photos` | Photo editor on Fabric.js: one tab per photo with its own undo scope, project autosave through the shell, crop with aspect ratios/guides, tone stack (brightness/contrast/saturation/hue/temperature/vibrance/sharpen/blur) plus auto-enhance, preset thumbnails, before/after compare, text, shapes, arrows/step badges/redaction, brush, eyedropper, layers (visibility/lock/rename/duplicate/flatten), rotate/flip/straighten, pan and zoom-to-cursor, PNG/JPEG export at 1×/2×/original, clipboard and Docs/Slides hand-off |
@@ -174,7 +174,7 @@ burst of edits the renderer sends `{ name, w, h, bg, source, canvas, preCrop,
 preResize }` through `window.desktop.photos.save`; the shell writes
 `<userData>\photos\<id>.json` and keeps ten unpinned projects, reporting an
 eleventh instead of deleting it. Pinned projects are never pruned. Nothing photo-shaped is written to `localStorage` or
-`App.files`, so a 12 MP photo cannot exhaust the ~5 MB quota. The trade-off is
+`App.files`, so a 12 MP photo cannot exhaust the document storage budget. The trade-off is
 that a browser-only run (no preload bridge) has no project store — the editor
 still works, it just cannot reopen yesterday's photo.
 
@@ -223,7 +223,7 @@ Backups contain `{ app: "quartet-office", version: 2, files: [{ meta, data }] }`
 
 | App | Format | Button |
 | --- | --- | --- |
-| Docs | `.docx`/`.docm` (OOXML with page setup, header/footer, numbering, table styles and images), `.doc` (Word 97, text only), `.odt`/`.fodt`, `.rtf`, `.epub`, `.md`, PDF, `.html`, `.txt`, print; `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, `.md` and `.epub` import | ribbon right side / Import Word, Open file |
+| Docs | `.docx`/`.docm` (OOXML with page setup, header/footer, numbering, table styles and images), `.doc` (Word 97 runs, tables and inline pictures), `.odt`/`.fodt`, `.rtf`, `.epub`, `.md`, PDF, `.html`, `.txt`, print; `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, `.md` and `.epub` import | ribbon right side / Import Word, Open file |
 | Sheets | `.xlsx`/`.xlsm` (all tabs, styles, formulas, merges, rules, validation and native charts), `.xls` (BIFF8), `.ods`/`.fods`, CSV of the active tab, PDF; chart `.svg` | `XLSX`, `XLS`, `ODS`, `FODS`, `CSV`, `PDF`, chart strip |
 | Slides | `.pptx`/`.pptm` (OOXML, with the deck master, tables, transitions, builds and positioned text), `.odp`/`.fodp`, PDF, self-contained `.html` deck; `.pptx`/`.ppt`/`.pps`/`.odp` import; editable PDF text/pictures/forms (page-image fallback); images as slides | `Open file`, `Import PPTX`, `PDF pages`, `Images` on the home screen; `PPTX`, `ODP`, `PDF`, `Download` in the editor |
 | Photos | `.png` (transparency) or `.jpg` (quality slider) at 1×, 2× or the original photo's resolution; canvas is flattened; metadata stripped; also clipboard and Docs/Slides | `Export`, `Copy image`, `To Docs`, `To Slides` |
@@ -283,6 +283,24 @@ Backups contain `{ app: "quartet-office", version: 2, files: [{ meta, data }] }`
 | Slide layouts and themes | `js/slides.js` `LAYOUTS`, `THEMES`, `applyLook` |
 | File backstage | `js/shared.js` `BACKSTAGE`, `openBackstage`; markup `#backstage` |
 
+
+## Compatibility modules added in December 2026
+
+| File | Responsibility |
+| --- | --- |
+| `js/formats/abw.js` | ABW/ZABW rich document import, bounded gzip expansion |
+| `js/formats/dif.js` | Software Arts DIF typed spreadsheet import |
+| `js/formats/vsdx.js` | Visio pages, cached master/group geometry, SVG vectors and editable text |
+| `js/formats/pdf-forms.js` | Inert PDF field normalization, values and DOM controls |
+| `desktop/smoke-compat.js` | Packaged renderer acceptance checks for compatibility |
+| `test/additional-imports.test.js` | ABW, DIF and Visio regression fixtures |
+| `test/pdf-forms.test.js` | Field values, escaping, radio groups and read-only rules |
+| `test/sheets-scale.test.js` | Excel limits, sparse ODF ranges, formulas and charts |
+| `docs/COMPATIBILITY.md` | Supported operations, budgets and remaining limitations |
+
+Slide text boxes optionally retain `rotate` (degrees clockwise at top left) and
+`form` metadata. Existing files require no migration. Desktop storage has a
+64 MiB operating budget; browser preview retains 5 MiB.
 <!-- lore:start -->
 <!-- lore:managed -->
 _Generated by Lore on 9 Dec 2026 · 60 files · 27827 lines_

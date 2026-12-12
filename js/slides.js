@@ -1692,9 +1692,14 @@
         accent: deck.accent
       });
       download((deckName.value.trim() || "slides") + "." + ext, output, type);
-      toast(label + " exported");
+      const legacy = ext === "ppt" || ext === "pps";
+      const report = legacy ? writers.legacyDeckReport(deck) : null;
+      const omitted = report ? [report.tables ? "tables become text boxes" : "",
+        report.notes ? "notes omitted" : "", report.builds || report.transitions ? "animations omitted" : ""]
+        .filter(Boolean).join("; ") : "";
+      toast(label + " exported" + (omitted ? " — " + omitted : ""));
     } catch(error){
-      toast("That deck could not be written as " + label + ".");
+      toast(error && error.message ? error.message : "That deck could not be written as " + label + ".");
     }
   }
 
@@ -1702,6 +1707,10 @@
     exportDeck("odp", "application/vnd.oasis.opendocument.presentation", "OpenDocument presentation"));
   $("#slide-export-fodp").addEventListener("click", () =>
     exportDeck("fodp", "application/vnd.oasis.opendocument.presentation-flat-xml", "Flat OpenDocument presentation"));
+  $("#slide-export-ppt").addEventListener("click", () =>
+    exportDeck("ppt", "application/vnd.ms-powerpoint", "PowerPoint 97 presentation"));
+  $("#slide-export-pps").addEventListener("click", () =>
+    exportDeck("pps", "application/vnd.ms-powerpoint", "PowerPoint 97 slideshow"));
 
   $("#slide-export-pdf").addEventListener("click", () => {
     if(!fileId) return;

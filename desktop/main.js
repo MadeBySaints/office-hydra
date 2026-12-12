@@ -1534,6 +1534,14 @@ async function runSmoke(win){
   }
   console.log("SMOKE_SHEETS " + JSON.stringify(sheetCards));
 
+  let compatibility = null;
+  try {
+    compatibility = await win.webContents.executeJavaScript(require("./smoke-compat"));
+  } catch(e){
+    console.log("SMOKE_COMPAT_FAIL " + (e && e.stack ? e.stack : e));
+  }
+  console.log("SMOKE_COMPAT " + JSON.stringify(compatibility));
+
   /* Sheets at its maximum size: time a full 400 x 60 open (grid build plus
      first paint) and one committed edit, and read a far row back. */
   let sheetPerf = null;
@@ -1830,6 +1838,10 @@ async function runSmoke(win){
     sheetCards.exportIntercepted === true && sheetCards.mergeXml === true &&
     sheetCards.ruleXml === true && sheetCards.validationXml === true &&
     sheetCards.chartPart === true && sheetCards.chartRel === true &&
+    !!sheetCards.scale && sheetCards.scale.rows === 1048576 && sheetCards.scale.cols === 16384 &&
+    sheetCards.scale.lastCell === "Far corner" && sheetCards.scale.paintedRows <= 92 &&
+    sheetCards.scale.paintedCells < 6000 && sheetCards.scale.xlsxBytes < 10000 &&
+    sheetCards.scale.farCellXml === true && sheetCards.scale.backToTop === true &&
     !!sheetPerf && sheetPerf.cells > 0 && sheetPerf.cells <= 6000 && sheetPerf.openMs < 300 &&
     sheetPerf.typeMs < 50 && sheetPerf.scrollEvents > 0 && sheetPerf.lastRow === "Row 400" &&
     !!photos && photos.fabric === true && photos.opened === true &&
@@ -1854,7 +1866,11 @@ async function runSmoke(win){
     retention.pinnedSafe === true && retention.pinnedStillThere === true &&
     !!connectorRestart && connectorRestart.migrated === true &&
     connectorRestart.relaunched === true && connectorRestart.encrypted === true &&
-    connectorRestart.noToken === true;
+    connectorRestart.noToken === true &&
+    !!compatibility && compatibility.formControls === 6 && compatibility.denseBoxes === 417 &&
+    compatibility.rotation === true && compatibility.macroBytes === 3145745 &&
+    compatibility.registrations === true && compatibility.legacyBytes > 4096 &&
+    compatibility.storageBudget === 64 * 1024 * 1024;
   try { fs.unlinkSync(CONNECTOR_FILE); } catch(e){}
   app.exit(ok ? 0 : 1);
 }

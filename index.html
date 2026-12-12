@@ -268,6 +268,8 @@
               <option value="line">Line</option>
               <option value="area">Area</option>
               <option value="pie">Pie</option>
+              <option value="doughnut">Doughnut</option>
+              <option value="scatter">Scatter</option>
             </select>
             <button class="tb" id="sheet-chart" title="Chart the selected range" data-tab="insert">+ Chart</button>
             <button class="tb" id="sheet-to-docs" title="Send the selected range to a document" data-tab="insert">Range → Doc</button>
@@ -400,6 +402,8 @@
             <button class="tb" id="slide-export-pdf" data-tab="view">PDF</button>
             <button class="tb" id="slide-export-pptx" data-tab="view">PPTX</button>
             <button class="tb" id="slide-export-odp" data-tab="view" title="OpenDocument presentation (.odp)">ODP</button>
+            <button class="tb" id="slide-export-ppt" data-tab="view" title="PowerPoint 97–2003 presentation (.ppt)">PPT</button>
+            <button class="tb" id="slide-export-pps" data-tab="view" title="PowerPoint 97–2003 slideshow (.pps)">PPS</button>
             <button class="tb" id="slide-export-fodp" data-tab="view" title="Flat OpenDocument presentation (.fodp)">FODP</button>
             <button class="tb" id="slide-export" data-tab="view">Download</button>
             <span class="theme-switch" role="group" aria-label="Theme" data-tab="view">
@@ -975,6 +979,9 @@
 <script src="js/formats/doc.js"></script>
 <script src="js/formats/ppt.js"></script>
 <script src="js/formats/odf.js"></script>
+<script src="js/formats/abw.js"></script>
+<script src="js/formats/dif.js"></script>
+<script src="js/formats/vsdx.js"></script>
 <script src="js/formats/flat-odf.js"></script>
 <script src="js/formats/odg.js"></script>
 <script src="js/formats/rtf.js"></script>

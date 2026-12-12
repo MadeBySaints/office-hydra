@@ -3,19 +3,19 @@
 Read this first in a new session. `index.md` maps every file and every place data
 lives; `wiki.md` explains how the pieces fit together and how to verify a change.
 
-Last verified: 2026-12-12 · scrolling regressions checked · app version 3.1.0 · one window with Docs, Sheets,
+Last verified: 2026-12-12 · office compatibility expansion checked · app version 3.1.0 · one window with Docs, Sheets,
 Slides and Photos tabs · a hardened shell (CSP, navigation
 guard, IPC sender check), theme switching, ribbon tabs, a startup that resumes
 the last program tab (or pins Docs), command palette and global file search, Docs find & replace (options and all-document
 results), safe links, image budgeting, table tools, `.docx`/`.doc`/`.odt`/`.rtf`/`.epub`
 import and real `.docx`/`.doc`/`.odt`/`.fodt`/`.rtf`/`.epub`/Markdown/PDF/HTML/TXT
 export, Sheets fills/borders/merges/named ranges/number formats/cross-sheet formulas,
-Excel-style formula errors, a 60-case formula regression suite, a 10,000 × 256 grid
+Excel-style formula errors, a formula regression suite, a 1,048,576 × 16,384 grid
 with 90-row windowing, per-range data validation, snapshot undo for every write, and
 XLSX/ODS/XLS/PDF (styled import **and** export, including freeze panes, conditional
 rules, merges, validation and live charts), slide rich text, free-placed
 images, a per-layout deck master, editable slide tables, a presenter window,
-slide and element builds, transitions, numbers, PPTX/ODP/FODP/PDF/HTML export, `.pptx`
+slide and element builds, transitions, numbers, PPTX/PPT/PPS/ODP/FODP/PDF/HTML export, `.pptx`
 import with themes and group transforms, legacy `.ppt`/`.pps` formatting and pictures,
 PDF import with exact positioned text, forms/notes and picture layers (with a page-image
 fallback and Standard-handler decryption), the File backstage,
@@ -158,7 +158,7 @@ themes are one token set — see `styles.css` and `wiki.md` §7.
 ## Commands
 
 ```bash
-npm test                  # node:test — 298 tests: ZIP, DOCX, PPTX, PDF (including encryption), ODF, flat ODF, RTF, EPUB, legacy formats, 60 formula cases, chart XML, format writers, VBA, migration, path containment, packaging, format picker, layout fixtures, release docs and installer/Linux CI
+npm test                  # node:test — compatibility regression tests: ZIP, DOCX, PPTX, PDF (including encryption), ODF, flat ODF, RTF, EPUB, legacy formats, formula cases, chart XML, format writers, VBA, migration, path containment, packaging, format picker, layout fixtures, release docs and installer/Linux CI
 npm start                 # the app: one window with program tabs
 build.cmd                 # double-click source build: Node bootstrap, npm ci, tests, portable + installer
 build.sh                  # Linux source build: system Node 20+, npm ci, tests, AppImage
@@ -285,7 +285,7 @@ then the click-to-retry saves it and the payload reads back),
 (every button has an accessible name, the theme group reports `aria-pressed`,
 a modal traps Tab in both directions, closes with Escape and returns focus to
 its opener, and a file card opens from Enter),
-`SMOKE_QUOTA {"nav":true,"text":"2 KB of 5 MB used (0%)","width":0,"largest":true,"wrote":true,"warn":true,"pct":82,"sumMatch":true,"warnCleared":true,"widthAfter":0}`
+`SMOKE_QUOTA {"nav":true,"text":"2 KB of 64 MB used (0%)","width":0,"largest":true,"wrote":true,"warn":true,"pct":82,"sumMatch":true,"warnCleared":true,"widthAfter":0}`
 (the File → Storage meter matches the sum of `quartet.*` keys and the largest
 file, a temporary key pushes it past 80% and shows the warning, then removing
 that key clears the warning while the pane stays open),
@@ -442,18 +442,17 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   spec. Formulas are written as `<f>` with a typed cached `<v>`, so Excel and
   LibreOffice recalculate instead of freezing the displayed number. Styles are
   serialised after the sheets because writing cells fills the registry.
-- **The grid is windowed, not fully painted.** `MAX_ROWS`/`MAX_COLS` are
-  10,000 × 256. `buildGrid()` puts row 0 first (for the frozen CSS), one top and
-  one bottom spacer, and only `WINDOW_ROWS` (90) rows in the DOM. `windowScroll()`
-  rebuilds that window; `SMOKE_PERF` now sees 5,401 cells, 33 ms open and 2.6 ms
-  edit for the 400 × 60 case (5,401 DOM cells). Keep the empty-cell shortcut in
-  `paintCell`; it is what keeps typing under the 50 ms budget.
+- **The grid is windowed.** `MAX_ROWS`/`MAX_COLS` are Excel's
+  1,048,576 × 16,384. Large sheets paint at most 90 rows and 60 columns plus
+  headers. Sparse size overrides and compressed vertical spacers avoid
+  Chromium's table-height ceiling. XLSX serialization and whole-column sums
+  visit stored cells; dense operations retain explicit budgets.
 - **Scrolling replaces the row window during the scroll event.** The window
   anchors to row elements, including rows covered by first-column merges, and
   accounts for saved row heights when the scrollbar jumps past the DOM window.
   Spacer cells are layout only and must not become the selected cell.
 - **The grid size is data.** `book.rows`/`book.cols` are stored, capped at
-  10,000 × 256 (`MAX_ROWS`/`MAX_COLS`), and every sheet reader uses the same
+  1,048,576 × 16,384 (`MAX_ROWS`/`MAX_COLS`), and every sheet reader uses the same
   ceiling; `restructure()` remaps cell keys, styles, formulas, charts and
   conditional rules when a row or column is inserted.
 - **Automatic backups never touch localStorage.** They are JSON files in
@@ -475,20 +474,18 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   rows, fills and `gridSpan`, and explicit image extents. Word and LibreOffice
   both open it; a one-page A4 smoke document round-trips through LibreOffice at
   the same page count and 0.9 in margins.
-- **Every export is a genuine file.** Docs used to offer a
-  "Word-compatible page (.doc)" that wrote HTML with a `.doc` extension; that is
-  gone. `.docx` is OOXML, `.doc` is a real Word 97 compound file that carries
-  text only, `.odt`/`.fodt` are OpenDocument, `.rtf` is RTF, `.epub` is an EPUB
-  container, and `.xls` is BIFF8. `.ppt` writing is deliberately not offered:
-  there is no reliable PowerPoint 97 binary writer in the tree, and a renamed
-  `.pptx` or ODP would be the same lie. Use `.pptx` or `.odp` for decks.
+- **Every export is a genuine file.** DOC writes Word 97 CHPX/PAPX runs,
+  tables and inline PNG/JPEG pictures. PPT/PPS write native PowerPoint binary
+  records, editable text and pictures; tables flatten to text boxes and
+  notes/builds/transitions are omitted with an export notice. CFB uses balanced
+  directory trees and DIFAT sectors for large streams. No renamed containers.
 - **Legacy import keeps more than text, but not everything.** `.doc` reads the
   FIB, table stream, piece table, CHPX/PAPX runs, tables and inline OfficeArt
   pictures. `.ppt` reads Slide records, shape pictures, layout colour and simple
   animation atoms as builds. Headers/footers, WMF/EMF, text boxes, SmartArt and
   complex effects are still counted and named as dropped — never invented.
 - **The new writers live in one place.** `js/formats/writers.js` exposes
-  `odt/fodt/rtf/epub/ods/fods/xls/odp/fodp/doc`; each takes the app's own shape and
+  `odt/fodt/rtf/epub/ods/fods/xls/odp/fodp/doc/ppt/pps`; each takes the app's own shape and
   is DOM-free so `node:test` can read its output back with the existing readers.
   ODF needs `xmlns:of` for `table:formula`, and the `mimetype` entry must stay
   first and stored. Keep the table/XLS/Word record sizing rules when adding a
@@ -513,7 +510,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
 - **VBA is data, never code.** `js/formats/vba.js` copies
   `word|xl|ppt/vbaProject.bin` as base64 into `{ vba: { name, data, size } }` and
   attaches the same bytes plus the macro-enabled content type and relationship
-  on OOXML export. The renderer never parses or runs it. A project over 2 MB is
+  on OOXML export. The renderer never parses or runs it. A project over 16 MiB is
   refused, not truncated. ODF/RTF/EPUB cannot carry VBA and must not claim to.
 - **DOCX import is structural, not a converter.** `quartet:docx-pick` expands
   the container in the main process and sends only document/styles/numbering/
@@ -601,8 +598,11 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   `#slide-import-pdf` falls back to `quartet:pdf-import`, which captures each
   page from a hidden `BrowserWindow` with `plugins: true` into a full-bleed PNG.
   The original PDF is only read. No PDF library is bundled and no page is
-  modified. Rotated glyphs, live AcroForm behaviour and some annotation looks
-  are still approximate; the 20-page and 320-box caps remain.
+  modified. Rotated text retains its angle. Inert text, checkbox, radio and choice
+  controls edit and save values; actions/scripts never run and exports flatten
+  values. Import selects up to 1,000 pages within a storage budget and retains
+  up to 20,000 boxes per page; over-budget input requests a range. Some
+  annotation appearances and complex PDF content remain approximate.
 - **SMTP is implemented on `net`/`tls`.** No mail library: `smtpSession()` speaks
   EHLO/STARTTLS/AUTH PLAIN (LOGIN only when the server does not know PLAIN) /
   MAIL/RCPT/DATA, validates certificates, and base64-encodes a UTF-8 plain-text
@@ -637,7 +637,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
 - **Smoke uses `connectors-smoke.json`.** `--smoke` points `CONNECTOR_FILE` at a
   separate file and deletes it, so a test can never overwrite a real credential.
   Keep that split when adding another connector.
-- **Photos keeps pixels off localStorage.** A photo would blow the ~5 MB quota,
+- **Photos keeps pixels off localStorage.** Large photos would exhaust the document storage budget,
   so projects are JSON files in `%APPDATA%\Quartet Office\photos\`, written by the
   shell over `quartet:photo-save`. Ten unpinned projects are kept; the eleventh
   returns `needsPrune` and the renderer asks before `quartet:photo-prune`.
@@ -715,6 +715,15 @@ section and bump the "Last verified" line:
 - Charts keep a white plot area in both themes on purpose (as Excel does); the
   surrounding card follows the theme.
 
+
+## Compatibility expansion verification
+
+`desktop/smoke-compat.js` verifies actual form controls, 417 retained text boxes,
+rotation, a 3 MiB opaque VBA payload, new importer registration and native PPT
+output. `desktop/smoke-sheets.js` checks the Excel far corner and reverse scroll.
+Desktop document storage uses a conservative 64 MiB operating budget (browser
+preview: 5 MiB); file creation rolls back on failure. This does not change the
+profile or any storage key. See `docs/COMPATIBILITY.md` for remaining gaps.
 <!-- lore:start -->
 <!-- lore:managed -->
 ## Project memory (Lore)
