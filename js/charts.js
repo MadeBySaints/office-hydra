@@ -73,13 +73,17 @@ window.App.Charts = (function(){
       const x2 = cx + r * Math.cos(angle + slice), y2 = cy + r * Math.sin(angle + slice);
       const large = slice > Math.PI ? 1 : 0;
       const color = PALETTE[i % PALETTE.length];
-      if(slice > 0.0001){
+      if(slice >= Math.PI * 2 - 0.0001){
+        out += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + color + '"/>';
+      } else if(slice > 0.0001){
         out += '<path d="M' + cx + ' ' + cy + ' L' + x1.toFixed(1) + ' ' + y1.toFixed(1) +
           ' A' + r + ' ' + r + ' 0 ' + large + ' 1 ' + x2.toFixed(1) + ' ' + y2.toFixed(1) +
           ' Z" fill="' + color + '" stroke="#fff" stroke-width="1.5"/>';
       }
       angle += slice;
     });
+
+    if(spec.type === "doughnut") out += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * 0.6) + '" fill="#ffffff"/>';
 
     let ly = 90;
     (spec.categories || []).forEach((cat, i) => {
@@ -229,11 +233,38 @@ window.App.Charts = (function(){
     return out + '</svg>';
   }
 
+  function drawScatter(spec){
+    const series = (spec.series || []).slice(0, 12);
+    const dots = [];
+    series.forEach((s, si) => {
+      const xs = s.xValues || (s.categories && s.categories.length ? s.categories : spec.categories) || [];
+      (s.values || []).slice(0, 500).forEach((y, i) => {
+        const x = Number(xs[i]);
+        if(isFinite(x) && isFinite(Number(y))) dots.push({ x, y: Number(y), si });
+      });
+    });
+    let minX = 0, maxX = 1, minY = 0, maxY = 1;
+    dots.forEach(p => { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y); });
+    const width = W - PAD.l - PAD.r, height = H - PAD.t - PAD.b;
+    const xOf = x => PAD.l + (x - minX) / (maxX - minX) * width;
+    const yOf = y => PAD.t + height - (y - minY) / (maxY - minY) * height;
+    let out = header(spec);
+    for(let n = 0; n <= 4; n++){
+      const x = minX + (maxX - minX) * n / 4, y = minY + (maxY - minY) * n / 4;
+      out += '<line x1="' + PAD.l + '" y1="' + yOf(y) + '" x2="' + (W - PAD.r) + '" y2="' + yOf(y) + '" stroke="#eef1f6"/>' +
+        '<text x="' + xOf(x) + '" y="' + (H - PAD.b + 18) + '" font-size="10" text-anchor="middle" fill="#6b7280">' + esc(fmt(x)) + '</text>' +
+        '<text x="' + (PAD.l - 8) + '" y="' + yOf(y) + '" font-size="10" text-anchor="end" fill="#6b7280">' + esc(fmt(y)) + '</text>';
+    }
+    dots.forEach(p => { out += '<circle cx="' + xOf(p.x) + '" cy="' + yOf(p.y) + '" r="3.2" fill="' + PALETTE[p.si % PALETTE.length] + '"/>'; });
+    return out + legend(series.map((s, i) => ({ label: s.label || "Series " + (i + 1) })), H - 12) + '</svg>';
+  }
+
   function render(spec){
     spec = spec || {};
     const open = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H +
       '" viewBox="0 0 ' + W + ' ' + H + '" font-family="system-ui,-apple-system,Segoe UI,Arial,sans-serif">';
-    if(spec.type === "pie") return open + drawPie(spec);
+    if(spec.type === "pie" || spec.type === "doughnut") return open + drawPie(spec);
+    if(spec.type === "scatter") return open + drawScatter(spec);
     return open + drawXY(spec);
   }
 
@@ -333,13 +364,15 @@ window.App.Charts = (function(){
       type = dir && dir[1] === "bar" ? "bar" :
         (grouping && /stacked/i.test(grouping[1]) ? "stacked" : "column");
     } else if(block(text, "lineChart")) type = "line";
-    else if(block(text, "pieChart") || block(text, "doughnutChart")) type = "pie";
+    else if(block(text, "pieChart")) type = "pie";
+    else if(block(text, "doughnutChart")) type = "doughnut";
+    else if(block(text, "scatterChart")) type = "scatter";
     else if(block(text, "areaChart")) type = "area";
     if(!type) return null;
 
     let series = blocks(text, "ser").map(ser => {
-      const cat = block(ser, "cat");
-      const val = block(ser, "val");
+      const cat = block(ser, type === "scatter" ? "xVal" : "cat");
+      const val = block(ser, type === "scatter" ? "yVal" : "val");
       return {
         label: seriesName(ser) || "Series",
         values: val ? points(val[1]).map(v => {
@@ -348,7 +381,7 @@ window.App.Charts = (function(){
         }) : [],
         categories: cat ? points(cat[1]).map(String) : [],
         /* A producer may omit the caches; the sheet refs still name the data. */
-        refs: { name: refOf(ser, "tx"), cat: refOf(ser, "cat"), val: refOf(ser, "val") }
+        refs: { name: refOf(ser, "tx"), cat: refOf(ser, type === "scatter" ? "xVal" : "cat"), val: refOf(ser, type === "scatter" ? "yVal" : "val") }
       };
     }).filter(s => s.values.length || s.categories.length || (s.refs && (s.refs.cat || s.refs.val)));
 
@@ -370,6 +403,8 @@ window.App.Charts = (function(){
 
   function chartTypeTag(type){
     if(type === "pie") return "pieChart";
+    if(type === "doughnut") return "doughnutChart";
+    if(type === "scatter") return "scatterChart";
     if(type === "line") return "lineChart";
     if(type === "area") return "areaChart";
     return "barChart";
@@ -396,21 +431,32 @@ window.App.Charts = (function(){
      axis with fixed ids, which Excel requires; a pie chart must not have any. */
   function chartXml(spec, chartIndex, range){
     spec = spec || {};
-    const type = ["bar", "line", "pie", "area", "stacked"].indexOf(spec.type) !== -1 ? spec.type : "column";
+    const type = ["bar", "line", "pie", "doughnut", "scatter", "area", "stacked"].indexOf(spec.type) !== -1 ? spec.type : "column";
     const categories = (spec.categories || []).slice(0, 500).map(String);
     let series = Array.isArray(spec.series) && spec.series.length ? spec.series : [{ label: "Series 1", values: [] }];
-    if(type === "pie") series = series.slice(0, 1);
+    if(type === "pie" || type === "doughnut") series = series.slice(0, 1);
     series = series.slice(0, 12);
     const stacked = type === "stacked";
     const axis = 50000000 + (Math.abs(Number(chartIndex) || 0) % 1000) * 10;
     const catAxis = axis + 1, valAxis = axis + 2;
     const tag = chartTypeTag(type);
-    const body = series.map((s, i) => seriesXml(s, i, categories, stacked)).join("");
+    const circular = type === "pie" || type === "doughnut";
+    const body = series.map((s, i) => {
+      if(type !== "scatter") return seriesXml(s, i, categories, stacked);
+      const pts = (values) => '<c:numLit><c:formatCode>General</c:formatCode><c:ptCount val="' + values.length + '"/>' +
+        values.map((v, k) => '<c:pt idx="' + k + '"><c:v>' + num(v) + '</c:v></c:pt>').join('') + '</c:numLit>';
+      const ys = (s.values || []).slice(0, 500), xs = (s.xValues || (s.categories && s.categories.length ? s.categories : categories)).slice(0, ys.length);
+      return '<c:ser><c:idx val="' + i + '"/><c:order val="' + i + '"/><c:tx><c:v>' + xmlEsc(s.label || 'Series') + '</c:v></c:tx>' +
+        '<c:spPr><a:ln><a:noFill/></a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="5"/></c:marker>' +
+        '<c:xVal>' + pts(xs) + '</c:xVal><c:yVal>' + pts(ys) + '</c:yVal></c:ser>';
+    }).join("");
 
     let chartBody = "<c:" + tag + ">";
     if(type === "bar" || type === "column" || type === "stacked"){
       chartBody += "<c:barDir val=\"" + (type === "bar" ? "bar" : "col") + "\"/><c:grouping val=\"" +
         (stacked ? "stacked" : "clustered") + "\"/>";
+    } else if(type === "scatter"){
+      chartBody += '<c:scatterStyle val="marker"/>';
     } else if(type === "line"){
       chartBody += '<c:grouping val="standard"/>';
     } else if(type === "area"){
@@ -418,17 +464,18 @@ window.App.Charts = (function(){
     } else {
       chartBody += '<c:varyColors val="1"/>';
     }
-    if(type !== "pie") chartBody += '<c:varyColors val="0"/>';
+    if(!circular) chartBody += '<c:varyColors val="0"/>';
     chartBody += body;
+    if(type === "doughnut") chartBody += '<c:holeSize val="60"/>';
     /* gapWidth/overlap come after the series in the schema. */
     if(type === "bar" || type === "column" || type === "stacked"){
       chartBody += '<c:gapWidth val="150"/>' + (stacked ? '<c:overlap val="100"/>' : "");
     }
-    if(type !== "pie") chartBody += '<c:axId val="' + catAxis + '"/><c:axId val="' + valAxis + '"/>';
+    if(!circular) chartBody += '<c:axId val="' + catAxis + '"/><c:axId val="' + valAxis + '"/>';
     chartBody += "</c:" + tag + ">";
 
     let axes = "";
-    if(type !== "pie"){
+    if(!circular){
       axes = '<c:catAx><c:axId val="' + catAxis + '"/><c:scaling><c:orientation val="minMax"/></c:scaling>' +
         '<c:delete val="0"/><c:axPos val="b"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/>' +
         '<c:tickLblPos val="nextTo"/><c:crossAx val="' + valAxis + '"/><c:crosses val="autoZero"/></c:catAx>' +
@@ -437,6 +484,8 @@ window.App.Charts = (function(){
         '<c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="' + catAxis + '"/>' +
         '<c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>';
     }
+
+    if(type === "scatter") axes = axes.replace(/c:catAx/g, "c:valAx");
 
     const title = String(spec.title || "").trim();
     const titleXml = title
@@ -449,7 +498,7 @@ window.App.Charts = (function(){
       'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
       "<c:chart>" + titleXml + '<c:plotArea><c:layout/>' + chartBody + axes + "</c:plotArea>" +
-      (type === "pie" ? '<c:legend><c:legendPos val="r"/></c:legend>' :
+      (circular ? '<c:legend><c:legendPos val="r"/></c:legend>' :
         (series.length > 1 ? '<c:legend><c:legendPos val="b"/></c:legend>' : "")) +
       '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>' +
       (String(range || "").trim()

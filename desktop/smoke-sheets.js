@@ -288,6 +288,43 @@ async function probe(){
   }
   out.xlsxData = btoa(bin);
 
+  /* -------------------------------------- full-size sparse row/column window */
+  var farBook = files.create("sheet", "__smoke full-size sheet", {
+    active: 0, rows: 1048576, cols: 16384,
+    tabs: [{ name: "Far", cells: { A1: "Start", XFD1048576: "Far corner" },
+      style: {}, charts: [], rules: [], validations: [], merges: [], widths: {}, heights: {} }]
+  });
+  App.apps.sheets.open(farBook.id);
+  var wrap = document.querySelector(".sheet-wrap");
+  wrap.scrollTop = wrap.scrollHeight;
+  wrap.scrollLeft = wrap.scrollWidth;
+  var farCell = null;
+  for(var attempt = 0; attempt < 80; attempt++){
+    await wait(25);
+    farCell = cellAt(1048575, 16383);
+    if(farCell && farCell.textContent === "Far corner") break;
+  }
+  var farBytes = App.apps.sheets.xlsxBuild();
+  var farParts = unzip(farBytes);
+  var dimensions = App.apps.sheets.dims();
+  out.scale = {
+    rows: dimensions.rows, cols: dimensions.cols,
+    lastCell: farCell ? farCell.textContent : "",
+    paintedRows: document.querySelectorAll("#sheet tbody th[data-row]").length,
+    paintedCells: document.querySelectorAll("#sheet tbody td[data-r]").length,
+    xlsxBytes: farBytes.length,
+    farCellXml: (farParts["xl/worksheets/sheet1.xml"] || "").indexOf('r="XFD1048576"') !== -1
+  };
+  wrap.scrollLeft = 0;
+  wrap.scrollTop = 0;
+  for(var reverse = 0; reverse < 80; reverse++){
+    await wait(25);
+    if(cellAt(1, 1) && !cellAt(1048575, 16383)) break;
+  }
+  out.scale.backToTop = !!cellAt(1, 1) && !cellAt(1048575, 16383);
+  byId("sheets-back").click();
+  files.remove(farBook.id);
+
   byId("sheets-back").click();
   files.remove(vbook.id);
   files.remove(xbook.id);

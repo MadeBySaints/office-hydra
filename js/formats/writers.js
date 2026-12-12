@@ -997,6 +997,39 @@
     return "";
   }
 
+  function sheetCellRef(ref){
+    const match = /^([A-Z]+)([1-9]\d*)$/.exec(String(ref || ""));
+    if(!match) return null;
+    let col = 0;
+    for(let i = 0; i < match[1].length; i++) col = col * 26 + match[1].charCodeAt(i) - 64;
+    return { row: Number(match[2]) - 1, col: col - 1 };
+  }
+
+  function validateSheetBounds(tab, rows, cols, label){
+    const message = label + " supports at most " + rows.toLocaleString("en-US") + " rows and " + cols.toLocaleString("en-US") +
+      " columns. Export XLSX or OpenDocument for a larger sheet.";
+    function check(row, col){
+      if(!Number.isSafeInteger(row) || !Number.isSafeInteger(col) || row < 0 || col < 0 || row >= rows || col >= cols) throw new Error(message);
+    }
+    [tab.cells || {}, tab.style || {}].forEach(map => Object.keys(map).forEach(ref => {
+      const point = sheetCellRef(ref);
+      if(!point) throw new Error("The spreadsheet contains an invalid cell reference: " + String(ref).slice(0, 40));
+      check(point.row, point.col);
+    }));
+    (tab.merges || []).forEach(merge => {
+      check(merge.r1, merge.c1); check(merge.r2, merge.c2);
+      if(merge.r2 < merge.r1 || merge.c2 < merge.c1) throw new Error("The spreadsheet contains an invalid merged range.");
+    });
+    Object.keys(tab.heights || {}).forEach(row => {
+      if(!/^(0|[1-9]\d*)$/.test(row)) throw new Error("The spreadsheet contains an invalid row index.");
+      check(Number(row), 0);
+    });
+    Object.keys(tab.widths || {}).forEach(col => {
+      if(!/^(0|[1-9]\d*)$/.test(col)) throw new Error("The spreadsheet contains an invalid column index.");
+      check(0, Number(col));
+    });
+  }
+
   function odsContent(input){
     const book = input || { tabs: [] };
     const tabs = Array.isArray(book.tabs) ? book.tabs : [];
@@ -1004,8 +1037,8 @@
     const numberStyles = [];
     const columnStyles = [], columnMap = {};
     const rowStyles = [], rowMap = {};
-    const valueOf = Object.prototype.hasOwnProperty.call(input, "valueOf") &&
-      typeof input.valueOf === "function" ? input.valueOf : null;
+    const valueOf = Object.prototype.hasOwnProperty.call(book, "valueOf") &&
+      typeof book.valueOf === "function" ? book.valueOf : null;
     let maxRow = 0, maxCol = 0;
 
     function cellStyle(st){
@@ -1056,31 +1089,20 @@
     }
 
     function used(tab){
+      validateSheetBounds(tab, 1048576, 16384, "OpenDocument export");
       let lastRow = 0, lastCol = 0;
-      Object.keys(tab.cells || {}).forEach(ref => {
-        const m = /^([A-Z]+)(\d+)$/.exec(ref);
-        if(!m) return;
-        let col = 0;
-        for(let i = 0; i < m[1].length; i++) col = col * 26 + (m[1].charCodeAt(i) - 64);
-        col -= 1;
-        const row = parseInt(m[2], 10) - 1;
-        if(row > lastRow) lastRow = row;
-        if(col > lastCol) lastCol = col;
-      });
+      [tab.cells || {}, tab.style || {}].forEach(map => Object.keys(map).forEach(ref => {
+        const point = sheetCellRef(ref);
+        lastRow = Math.max(lastRow, point.row); lastCol = Math.max(lastCol, point.col);
+      }));
       (tab.merges || []).forEach(m => { lastRow = Math.max(lastRow, m.r2); lastCol = Math.max(lastCol, m.c2); });
-      Object.keys(tab.style || {}).forEach(ref => {
-        const m = /^([A-Z]+)(\d+)$/.exec(ref);
-        if(!m) return;
-        let col = 0;
-        for(let i = 0; i < m[1].length; i++) col = col * 26 + (m[1].charCodeAt(i) - 64);
-        lastRow = Math.max(lastRow, parseInt(m[2], 10) - 1);
-        lastCol = Math.max(lastCol, col - 1);
-      });
-      return { rows: Math.max(1, lastRow + 1), cols: Math.max(1, lastCol + 1) };
+      Object.keys(tab.heights || {}).forEach(row => { lastRow = Math.max(lastRow, Number(row)); });
+      Object.keys(tab.widths || {}).forEach(col => { lastCol = Math.max(lastCol, Number(col)); });
+      return { rows: lastRow + 1, cols: lastCol + 1 };
     }
 
     function cellXml(tab, ref, row, col){
-      const raw = (tab.cells && tab.cells[ref]) || "";
+      const raw = tab.cells && tab.cells[ref] != null ? tab.cells[ref] : "";
       const st = (tab.style && tab.style[ref]) || null;
       const styleName = st ? cellStyle(st) : "";
       const kind = cellKind(raw);
@@ -1100,13 +1122,13 @@
       let attrs = ' table:style-name="' + styleName + '"' + (formula ? ' table:formula="of:=' + xml(formula) + '"' : "");
       if(valueType === "percentage"){
         let percent = valueAttr || kind.value;
-        if(percent == null && /%$/.test(raw)) percent = parseFloat(raw) / 100;
+        if(percent == null && /%$/.test(String(raw))) percent = parseFloat(raw) / 100;
         if(percent == null) percent = 0;
         attrs += ' office:value-type="percentage" office:value="' + percent + '"';
       }
       else if(valueType === "float" || kind.type === "float"){ attrs += ' office:value-type="float" office:value="' + (valueAttr || kind.value) + '"'; }
       else if(valueType === "date"){ attrs += ' office:value-type="date" office:date-value="' + (valueAttr || kind.value || "") + '"'; }
-      else if(valueType === "boolean"){ attrs += ' office:value-type="boolean" office:boolean-value="' + (valueAttr === "true" || valueAttr === true ? "true" : "false") + '"'; }
+      else if(valueType === "boolean"){ attrs += ' office:value-type="boolean" office:boolean-value="' + ((valueAttr || kind.value) === "true" || (valueAttr || kind.value) === true ? "true" : "false") + '"'; }
       else if(valueType !== "empty"){ attrs += ' office:value-type="string"'; }
       return "<table:table-cell" + attrs + "><text:p>" + (display ? xml(display) : "") + "</text:p></table:table-cell>";
     }
@@ -1123,38 +1145,71 @@
       maxRow = Math.max(maxRow, box.rows);
       maxCol = Math.max(maxCol, box.cols);
       const merges = tab.merges || [];
-      const covered = (r, c) => merges.some(m => r >= m.r1 && r <= m.r2 && c >= m.c1 && c <= m.c2 && !(r === m.r1 && c === m.c1));
-      const anchor = (r, c) => merges.filter(m => m.r1 === r && m.c1 === c)[0] || null;
+      const dataRows = new Map();
+      function material(ref){
+        const point = sheetCellRef(ref);
+        if(!point) return;
+        if(!dataRows.has(point.row)) dataRows.set(point.row, new Set());
+        dataRows.get(point.row).add(point.col);
+      }
+      Object.keys(tab.cells || {}).forEach(material);
+      Object.keys(tab.style || {}).forEach(material);
+      const rowEdges = new Set([0, box.rows]);
+      dataRows.forEach((cols, row) => { rowEdges.add(row); rowEdges.add(row + 1); });
+      Object.keys(tab.heights || {}).forEach(key => { rowEdges.add(Number(key)); rowEdges.add(Number(key) + 1); });
+      merges.forEach(merge => {
+        rowEdges.add(merge.r1); rowEdges.add(merge.r1 + 1); rowEdges.add(merge.r2 + 1);
+      });
+      if(book.freeze) rowEdges.add(1);
+      const repeated = (attribute, count) => count > 1 ? ' table:number-' + attribute + '-repeated="' + count + '"' : "";
       body += '<table:table table:name="' + xml(String(tab.name || "Sheet" + (tabIndex + 1)).slice(0, 31)) + '">';
-      const firstCol = book.freezeCol ? 1 : 0;
-      if(firstCol){
-        body += '<table:table-header-columns>';
-        body += '<table:table-column table:style-name="' + colStyle((tab.widths && tab.widths[0]) || 104) + '"/>';
-        body += "</table:table-header-columns>";
+
+      /* Both axes use explicit boundaries. A value at XFD1048576 therefore
+         needs only a few empty runs, not seventeen billion empty elements. */
+      const columnEdges = new Set([0, box.cols]);
+      Object.keys(tab.widths || {}).forEach(key => { columnEdges.add(Number(key)); columnEdges.add(Number(key) + 1); });
+      if(book.freezeCol) columnEdges.add(1);
+      const columns = Array.from(columnEdges).filter(c => c >= 0 && c <= box.cols).sort((a, b) => a - b);
+      for(let at = 0; at + 1 < columns.length; at++){
+        const col = columns[at], count = columns[at + 1] - col;
+        const element = '<table:table-column table:style-name="' + colStyle((tab.widths && tab.widths[col]) || 104) + '"' +
+          repeated("columns", count) + "/>";
+        body += book.freezeCol && col === 0 ? '<table:table-header-columns>' + element + '</table:table-header-columns>' : element;
       }
-      for(let c = firstCol; c < box.cols; c++){
-        body += '<table:table-column table:style-name="' + colStyle((tab.widths && tab.widths[c]) || 104) + '"/>';
-      }
-      const firstRow = book.freeze ? 1 : 0;
-      const rowsXml = [];
-      for(let r = 0; r < box.rows; r++){
-        let row = '<table:table-row' + ((tab.heights && tab.heights[r]) ? ' table:style-name="' + rowStyle(tab.heights[r]) + '"' : "") + ">";
-        for(let c = 0; c < box.cols; c++){
-          if(covered(r, c)){ row += "<table:covered-table-cell/>"; continue; }
-          const span = anchor(r, c);
-          const ref = letters(c) + (r + 1);
-          let cell = cellXml(tab, ref, r, c);
-          if(span){
-            cell = cell.replace("<table:table-cell", '<table:table-cell table:number-columns-spanned="' +
-              (span.c2 - span.c1 + 1) + '" table:number-rows-spanned="' + (span.r2 - span.r1 + 1) + '"');
+
+      const rows = Array.from(rowEdges).filter(r => r >= 0 && r <= box.rows).sort((a, b) => a - b);
+      for(let at = 0; at + 1 < rows.length; at++){
+        const row = rows[at], count = rows[at + 1] - row;
+        const activeMerges = merges.filter(merge => row >= merge.r1 && row <= merge.r2);
+        const edges = new Set([0, box.cols]);
+        (dataRows.get(row) || []).forEach(col => { edges.add(col); edges.add(col + 1); });
+        activeMerges.forEach(merge => {
+          edges.add(merge.c1); edges.add(merge.c2 + 1);
+          if(row === merge.r1) edges.add(merge.c1 + 1);
+        });
+        const cells = Array.from(edges).sort((a, b) => a - b);
+        let rowXml = '<table:table-row' + repeated("rows", count) +
+          ((tab.heights && tab.heights[row]) ? ' table:style-name="' + rowStyle(tab.heights[row]) + '"' : "") + ">";
+        for(let cellAt = 0; cellAt + 1 < cells.length; cellAt++){
+          const col = cells[cellAt], run = cells[cellAt + 1] - col;
+          const covering = activeMerges.filter(merge => col >= merge.c1 && col <= merge.c2);
+          if(covering.length > 1) throw new Error("Overlapping spreadsheet merges cannot be exported to OpenDocument.");
+          const span = covering[0];
+          if(span && (row !== span.r1 || col !== span.c1)){
+            rowXml += '<table:covered-table-cell' + repeated("columns", run) + '/>';
+          } else if(span){
+            rowXml += cellXml(tab, letters(col) + (row + 1), row, col)
+              .replace('<table:table-cell', '<table:table-cell table:number-columns-spanned="' +
+                (span.c2 - span.c1 + 1) + '" table:number-rows-spanned="' + (span.r2 - span.r1 + 1) + '"');
+          } else if(dataRows.get(row) && dataRows.get(row).has(col)){
+            rowXml += cellXml(tab, letters(col) + (row + 1), row, col);
+          } else {
+            rowXml += '<table:table-cell' + repeated("columns", run) + '/>';
           }
-          row += cell;
         }
-        rowsXml.push(row + "</table:table-row>");
+        rowXml += '</table:table-row>';
+        body += book.freeze && row === 0 ? '<table:table-header-rows>' + rowXml + '</table:table-header-rows>' : rowXml;
       }
-      if(firstRow && rowsXml.length){
-        body += '<table:table-header-rows>' + rowsXml.shift() + "</table:table-header-rows>" + rowsXml.join("");
-      } else body += rowsXml.join("");
       body += "</table:table>";
     });
     const auto = '<office:automatic-styles>' + numberStyles.join("") + cellStyles.join("") + columnStyles.join("") + rowStyles.join("") +
@@ -1168,6 +1223,29 @@
     };
   }
 
+  function odsViewSettings(input){
+    const book = input || {}, tabs = Array.isArray(book.tabs) ? book.tabs : [];
+    function item(name, type, value){
+      return '<config:config-item config:name="' + name + '" config:type="' + type + '">' +
+        xml(String(value)) + '</config:config-item>';
+    }
+    const tables = tabs.map((tab, index) => {
+      const x = book.freezeCol ? 1 : 0, y = book.freeze ? 1 : 0;
+      return '<config:config-item-map-entry config:name="' + xml(String(tab.name || "Sheet" + (index + 1)).slice(0, 31)) + '">' +
+        item("HorizontalSplitMode", "short", x ? 2 : 0) + item("VerticalSplitMode", "short", y ? 2 : 0) +
+        item("HorizontalSplitPosition", "int", x) + item("VerticalSplitPosition", "int", y) +
+        item("ActiveSplitRange", "short", x ? (y ? 3 : 1) : (y ? 2 : 0)) +
+        item("PositionLeft", "int", 0) + item("PositionRight", "int", x) +
+        item("PositionTop", "int", 0) + item("PositionBottom", "int", y) + '</config:config-item-map-entry>';
+    }).join("");
+    return '<office:settings xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" xmlns:ooo="http://openoffice.org/2004/office">' +
+      '<config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views">' +
+      '<config:config-item-map-entry>' + item("ViewId", "string", "View1") +
+      '<config:config-item-map-named config:name="Tables">' + tables + '</config:config-item-map-named>' +
+      item("ActiveTable", "string", String(tabs[0] && tabs[0].name || "Sheet1").slice(0, 31)) +
+      '</config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set></office:settings>';
+  }
+
   function odsDocument(input){
     const built = odsContent(input);
     const content = '<?xml version="1.0" encoding="UTF-8"?>' +
@@ -1176,13 +1254,15 @@
     return zipBuild([
       { name: "mimetype", data: "application/vnd.oasis.opendocument.spreadsheet" },
       { name: "content.xml", data: content },
+      { name: "settings.xml", data: '<?xml version="1.0" encoding="UTF-8"?><office:document-settings ' + ODF_NS +
+        ' office:version="1.2">' + odsViewSettings(input) + '</office:document-settings>' },
       { name: "styles.xml", data: '<?xml version="1.0" encoding="UTF-8"?><office:document-styles ' + ODF_NS +
         ' office:version="1.2"><office:styles/><office:automatic-styles/><office:master-styles>' +
         '<style:master-page style:name="Default"/></office:master-styles></office:document-styles>' },
       { name: "meta.xml", data: '<?xml version="1.0" encoding="UTF-8"?><office:document-meta ' + ODF_NS +
         ' office:version="1.2"><office:meta><meta:generator>Quartet Office</meta:generator></office:meta></office:document-meta>' },
       { name: "META-INF/manifest.xml", data: manifestXml("application/vnd.oasis.opendocument.spreadsheet",
-        [{ name: "content.xml", type: "text/xml" }, { name: "styles.xml", type: "text/xml" }, { name: "meta.xml", type: "text/xml" }]) }
+        [{ name: "content.xml", type: "text/xml" }, { name: "settings.xml", type: "text/xml" }, { name: "styles.xml", type: "text/xml" }, { name: "meta.xml", type: "text/xml" }]) }
     ]);
   }
 
@@ -1190,7 +1270,7 @@
     const built = odsContent(input);
     return '<?xml version="1.0" encoding="UTF-8"?><office:document ' + ODF_NS +
       ' office:version="1.2" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">' +
-      built.styles + built.auto + '<office:body><office:spreadsheet>' + built.body +
+      built.styles + built.auto + odsViewSettings(input) + '<office:body><office:spreadsheet>' + built.body +
       '</office:spreadsheet></office:body></office:document>';
   }
 
@@ -1269,11 +1349,12 @@
       return name;
     }
 
-    function textFrame(cls, x, y, w, h, paragraphs, styleName){
+    function textFrame(cls, x, y, w, h, paragraphs, styleName, rotation){
       let out = '<draw:frame presentation:class="' + cls + '" draw:style-name="grText" draw:name="' +
         (cls === "title" ? "Title" : cls === "notes" ? "Notes" : "Body") + '" text:anchor-type="page" ' +
-        'svg:x="' + cmX(x) + 'cm" svg:y="' + cmY(y) + 'cm" svg:width="' + cmX(w) + 'cm" svg:height="' +
-        cmY(h) + 'cm"><draw:text-box>';
+        (rotation ? 'draw:transform="rotate (' + (-Number(rotation) * Math.PI / 180).toFixed(8) + ') translate (' + cmX(x) + 'cm ' + cmY(y) + 'cm)" ' :
+          'svg:x="' + cmX(x) + 'cm" svg:y="' + cmY(y) + 'cm" ') +
+        'svg:width="' + cmX(w) + 'cm" svg:height="' + cmY(h) + 'cm"><draw:text-box>';
       paragraphs.forEach(runs => {
         out += '<text:p text:style-name="' + styleName + '">' +
           (runs.map(run => runXml(run, pool)).join("") || "<text:s/>") + "</text:p>";
@@ -1323,8 +1404,10 @@
         '<style:drawing-page-properties draw:fill="solid" draw:fill-color="' + bg + '"/></style:style>');
       body += '<draw:page draw:name="Slide' + pageNo + '" draw:style-name="dp' + pageNo +
         '" draw:master-page-name="Default">';
-      body += '<draw:rect draw:style-name="grBar" svg:x="0cm" svg:y="0cm" svg:width="' + pageW +
-        'cm" svg:height="0.35cm"/>';
+      if(!Array.isArray(slide.texts) || !slide.texts.length){
+        body += '<draw:rect draw:style-name="grBar" svg:x="0cm" svg:y="0cm" svg:width="' + pageW +
+          'cm" svg:height="0.35cm"/>';
+      }
 
       const freeText = Array.isArray(slide.texts) ? slide.texts : [];
       if(freeText.length){
@@ -1333,7 +1416,7 @@
         freeText.forEach(box => {
           const styleName = freeTextStyle(box);
           const lines = splitRuns(runsFromHtml(box.html || xml(box.text || "")));
-          body += textFrame("outline", box.x, box.y, box.w, box.h, lines.length ? lines : [[]], styleName);
+          body += textFrame("outline", box.x, box.y, box.w, box.h, lines.length ? lines : [[]], styleName, box.rotate);
         });
       } else {
         const titleRuns = slide.titleHtml ? runsFromHtml(slide.titleHtml) : [runOf(slide.title || "", {})];
@@ -1447,15 +1530,22 @@
     const SECTOR = 512, CUTOFF = 4096;
     const list = parts.map(part => {
       const raw = bytesOf(part.data);
-      const padded = new Uint8Array(Math.max(CUTOFF, raw.length));
+      const padded = new Uint8Array(Math.max(CUTOFF, Math.ceil(raw.length / SECTOR) * SECTOR));
       padded.set(raw);
-      return { name: String(part.name).slice(0, 31), data: padded };
+      return { name: String(part.name).slice(0, 31), data: padded, size: Math.max(CUTOFF, raw.length) };
     });
     const dirSectors = Math.ceil((list.length + 1) * 128 / SECTOR);
     const streamSectors = list.reduce((n, part) => n + Math.ceil(part.data.length / SECTOR), 0);
-    let fatSectors = 1;
-    while(fatSectors * 128 < fatSectors + dirSectors + streamSectors) fatSectors++;
-    const dataStart = fatSectors + dirSectors;
+    let fatSectors = 1, difatSectors = 0;
+    for(;;){
+      const nextDifat = Math.max(0, Math.ceil((fatSectors - 109) / 127));
+      const nextFat = Math.ceil((fatSectors + nextDifat + dirSectors + streamSectors) / 128);
+      if(nextFat === fatSectors && nextDifat === difatSectors) break;
+      fatSectors = nextFat;
+      difatSectors = nextDifat;
+    }
+    const dirStart = fatSectors + difatSectors;
+    const dataStart = dirStart + dirSectors;
     const totalSectors = dataStart + streamSectors;
     const out = new Uint8Array(SECTOR + totalSectors * SECTOR);
 
@@ -1468,20 +1558,21 @@
     u16(out, 32, 6);
     u32(out, 40, 0);
     u32(out, 44, fatSectors);
-    u32(out, 48, fatSectors);
+    u32(out, 48, dirStart);
     u32(out, 52, 0);
     u32(out, 56, CUTOFF);
     u32(out, 60, 0xFFFFFFFE);
     u32(out, 64, 0);
-    u32(out, 68, 0xFFFFFFFE);
-    u32(out, 72, 0);
+    u32(out, 68, difatSectors ? fatSectors : 0xFFFFFFFE);
+    u32(out, 72, difatSectors);
     for(let i = 0; i < 109; i++) u32(out, 76 + i * 4, i < fatSectors ? i : 0xFFFFFFFF);
 
     /* FAT */
     const fat = new Uint32Array(fatSectors * 128);
     fat.fill(0xFFFFFFFF);
     for(let i = 0; i < fatSectors; i++) fat[i] = 0xFFFFFFFD;
-    let next = fatSectors;
+    for(let i = 0; i < difatSectors; i++) fat[fatSectors + i] = 0xFFFFFFFC;
+    let next = dirStart;
     for(let i = 0; i < dirSectors; i++){ fat[next] = i === dirSectors - 1 ? 0xFFFFFFFE : next + 1; next++; }
     let sectorNo = dataStart;
     list.forEach(part => {
@@ -1494,16 +1585,41 @@
     });
     for(let i = 0; i < fat.length; i++) u32(out, SECTOR * (1 + Math.floor(i / 128)) + (i % 128) * 4, fat[i]);
 
+    /* FAT addresses beyond the header's first 109 entries live in DIFAT sectors. */
+    for(let i = 0; i < difatSectors; i++){
+      const offset = SECTOR * (1 + fatSectors + i);
+      for(let n = 0; n < 127; n++){
+        const index = 109 + i * 127 + n;
+        u32(out, offset + n * 4, index < fatSectors ? index : 0xFFFFFFFF);
+      }
+      u32(out, offset + 508, i + 1 < difatSectors ? fatSectors + i + 1 : 0xFFFFFFFE);
+    }
+
     /* Directory */
     const dir = new Uint8Array(dirSectors * SECTOR);
+    const sorted = list.map((part, index) => ({ name: part.name.toUpperCase(), index: index + 1 }))
+      .sort((a, b) => a.name.length - b.name.length || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    if(new Set(sorted.map(item => item.name)).size !== list.length) throw new Error("Compound stream names must be unique.");
+    const links = {};
+    let redLevel = 0;
+    for(let size = list.length - 1; size >= 0; size = Math.floor(size / 2) - 1) redLevel++;
+    function tree(from, to, depth){
+      if(from > to) return 0xFFFFFFFF;
+      const middle = Math.floor((from + to) / 2);
+      const id = sorted[middle].index;
+      links[id] = { left: tree(from, middle - 1, depth + 1), right: tree(middle + 1, to, depth + 1),
+        colour: depth === redLevel ? 0 : 1 };
+      return id;
+    }
+    const rootChild = tree(0, sorted.length - 1, 0);
     function entry(index, name, type, child, right, start, size){
       const at = index * 128;
       for(let i = 0; i < name.length && i < 31; i++) u16(dir, at + i * 2, name.charCodeAt(i));
       u16(dir, at + 64, (name.length + 1) * 2);
       dir[at + 66] = type;
-      dir[at + 67] = 1;
-      u32(dir, at + 68, 0xFFFFFFFF);
-      u32(dir, at + 72, right);
+      dir[at + 67] = links[index] ? links[index].colour : 1;
+      u32(dir, at + 68, links[index] ? links[index].left : 0xFFFFFFFF);
+      u32(dir, at + 72, links[index] ? links[index].right : right);
       u32(dir, at + 76, child);
       u32(dir, at + 96, 0);
       u64(dir, at + 100, 0);
@@ -1511,67 +1627,482 @@
       u32(dir, at + 116, start == null ? 0xFFFFFFFE : start);
       u64(dir, at + 120, size || 0);
     }
-    entry(0, "Root Entry", 5, list.length ? 1 : 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFE, 0);
+    entry(0, "Root Entry", 5, rootChild, 0xFFFFFFFF, 0xFFFFFFFE, 0);
     list.forEach((part, i) => entry(i + 1, part.name, 2, 0xFFFFFFFF,
-      i === list.length - 1 ? 0xFFFFFFFF : i + 2, part.start, part.data.length));
-    out.set(dir, SECTOR * (1 + fatSectors));
+      i === list.length - 1 ? 0xFFFFFFFF : i + 2, part.start, part.size));
+    out.set(dir, SECTOR * (1 + dirStart));
 
     /* Streams are laid out in the same order the FAT chains use. */
-    let offset = SECTOR * (1 + fatSectors + dirSectors);
+    let offset = SECTOR * (1 + dataStart);
     list.forEach(part => { out.set(part.data, offset); offset += part.data.length; });
     return out;
   }
 
-  function wordTextFrom(model){
-    const lines = [model.title];
-    model.blocks.forEach(block => {
-      if(block.type === "li") lines.push((block.listType === "ol" ? "- " : "\u2022 ") + textOfRuns(block.runs));
-      else if(block.type === "table"){
-        block.rows.forEach(row => lines.push(row.cells.map(cell => cell.text).join("\t")));
-      } else if(block.type === "img"){ if(block.caption) lines.push(block.caption); }
-      else if(block.type === "hr") lines.push("----------");
-      else lines.push(textOfRuns(block.runs));
-    });
-    return lines.join("\r") + "\r";
+  /* -------------------------------------------------- legacy Office drawing */
+
+  function officeRecord(type, body, version, instance){
+    body = body || new Uint8Array(0);
+    const out = new Uint8Array(8 + body.length);
+    u16(out, 0, ((instance || 0) << 4) | (version || 0));
+    u16(out, 2, type);
+    u32(out, 4, body.length);
+    out.set(body, 8);
+    return out;
   }
 
-  function wordDocument(input){
-    const model = documentModel(input);
-    const text = wordTextFrom(model);
-    const encoded = new Uint8Array(text.length * 2);
-    for(let i = 0; i < text.length; i++) u16(encoded, i * 2, text.charCodeAt(i));
-    const textOffset = 0x800;
-    const word = new Uint8Array(textOffset + encoded.length);
-    u16(word, 0x00, 0xA5EC);
-    u16(word, 0x02, 0x00C1);
-    u16(word, 0x06, 0x0409);
-    u16(word, 0x0A, 0x1204);
-    u16(word, 0x0C, 0x00C1);
-    u32(word, 0x18, textOffset);
-    u32(word, 0x1C, word.length);
-    u16(word, 0x20, 0x000E);
-    u16(word, 0x3E, 0x0016);
-    u32(word, 0x40, word.length);
-    u32(word, 0x4C, text.length);
-    u16(word, 0x98, 0x005D);
-    word.set(encoded, textOffset);
+  function officeContainer(type, children, instance){
+    return officeRecord(type, concatBytes(children), 15, instance);
+  }
 
-    const plc = new Uint8Array(16);
-    u32(plc, 0, 0);
-    u32(plc, 4, text.length);
-    u16(plc, 8, 0);
-    u32(plc, 10, textOffset);
-    u16(plc, 14, 0);
-    const clx = new Uint8Array(5 + plc.length);
-    clx[0] = 0x02;
-    u32(clx, 1, plc.length);
-    clx.set(plc, 5);
-    u32(word, 0x1A2, 0);
-    u32(word, 0x1A6, clx.length);
-    return compound([
-      { name: "WordDocument", data: word },
-      { name: "1Table", data: clx }
+  function wideBytes(text){
+    text = String(text || "");
+    const out = new Uint8Array(text.length * 2);
+    for(let i = 0; i < text.length; i++) u16(out, i * 2, text.charCodeAt(i));
+    return out;
+  }
+
+  function officeProperties(properties){
+    const out = new Uint8Array(properties.length * 6);
+    properties.forEach((property, i) => {
+      u16(out, i * 6, property[0]);
+      u32(out, i * 6 + 2, property[1]);
+    });
+    return officeRecord(0xF00B, out, 3, properties.length);
+  }
+
+  function legacyBlip(image){
+    if(!image) return null;
+    image = image.data || image;
+    let type, instance, kind;
+    if(image.mime === "image/png"){ type = 0xF01E; instance = 0x6E0; kind = 6; }
+    else if(image.mime === "image/jpeg"){ type = 0xF01D; instance = 0x46A; kind = 5; }
+    else return null;
+    const uid = new Uint8Array(16);
+    /* The UID is only an image cache key; a deterministic checksum keeps
+       distinct pictures distinct without a crypto or image dependency. */
+    let hash = 2166136261;
+    for(let i = 0; i < image.bytes.length; i++) hash = Math.imul(hash ^ image.bytes[i], 16777619);
+    for(let i = 0; i < 4; i++) u32(uid, i * 4, hash + i);
+    return { kind: kind, uid: uid, bytes: officeRecord(type,
+      concatBytes([uid, new Uint8Array([0xFF]), image.bytes]), 0, instance) };
+  }
+
+  function legacyBse(blip, delay, inline){
+    const body = new Uint8Array(36);
+    body[0] = blip.kind; body[1] = blip.kind;
+    body.set(blip.uid, 2);
+    u16(body, 18, 0xFF);
+    u32(body, 20, blip.bytes.length);
+    u32(body, 24, 1);
+    u32(body, 28, delay || 0);
+    return officeRecord(0xF007, inline ? concatBytes([body, blip.bytes]) : body, 2, blip.kind);
+  }
+
+  /* --------------------------------------------------------- Word 97 DOC */
+
+  function wordSprm(op, value, size){
+    const out = new Uint8Array(2 + size);
+    u16(out, 0, op);
+    if(size === 1) out[2] = value;
+    else if(size === 2) u16(out, 2, value);
+    else u32(out, 2, value);
+    return out;
+  }
+
+  function wordRunProperties(run){
+    const out = [];
+    if(run.b) out.push(wordSprm(0x0835, 1, 1));
+    if(run.i) out.push(wordSprm(0x0836, 1, 1));
+    if(run.u) out.push(wordSprm(0x2A3E, 1, 1));
+    if(run.s) out.push(wordSprm(0x0837, 1, 1));
+    if(run.size) out.push(wordSprm(0x4A43, Math.round(run.size * 1.5), 2));
+    if(run.color){
+      const rgb = parseInt(run.color.slice(1), 16);
+      const bgr = ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >>> 16);
+      out.push(wordSprm(0x6870, bgr, 4));
+      /* The indexed colour makes the same run readable in the dependency-free
+         importer, which deliberately implements only the 16 classic colours. */
+      const colours = ["", "#000000", "#0000ff", "#00ffff", "#00ff00", "#ff00ff", "#ff0000", "#ffff00", "#ffffff"];
+      const index = colours.indexOf(run.color.toLowerCase());
+      if(index > 0) out.push(wordSprm(0x2A42, index, 1));
+    }
+    if(run.picture != null){
+      out.push(wordSprm(0x0855, 1, 1), wordSprm(0x6A03, run.picture, 4));
+    }
+    return concatBytes(out);
+  }
+
+  function wordParagraphProperties(block, tableRow){
+    const props = [biffU16(0)];
+    const align = ["left", "center", "right", "justify"].indexOf(block.align || "left");
+    if(align > 0) props.push(wordSprm(0x2403, align, 1));
+    if(block.inTable) props.push(wordSprm(0x2416, 1, 1));
+    if(tableRow){
+      props.push(wordSprm(0x2417, 1, 1));
+      const count = tableRow.cells.length;
+      if(count > 20) throw new Error("Legacy DOC tables support at most 20 cells per row. Export DOCX or ODT for wider tables.");
+      const definition = new Uint8Array(1 + (count + 1) * 2 + count * 20);
+      definition[0] = count;
+      for(let i = 0; i <= count; i++) u16(definition, 1 + i * 2, Math.round(i * 9000 / count));
+      const header = new Uint8Array(4);
+      u16(header, 0, 0xD608);
+      u16(header, 2, definition.length + 1);
+      props.push(header, definition);
+    }
+    return concatBytes(props);
+  }
+
+  function wordPicture(image, id){
+    const blip = legacyBlip(image);
+    if(!blip) throw new Error("Legacy DOC pictures must be PNG or JPEG. Export DOCX or ODT for this image type.");
+    const shape = officeContainer(0xF004, [
+      officeRecord(0xF00A, concatBytes([biffU32(1024 + id), biffU32(0xA00)]), 2, 75),
+      officeProperties([[0x4104, 1], [0x01BF, 0x00100010], [0x01FF, 0x00080000]]),
+      officeRecord(0xF010, biffU32(0x80000000))
     ]);
+    const picture = concatBytes([shape, legacyBse(blip, 0, true)]);
+    const header = new Uint8Array(68);
+    u32(header, 0, header.length + picture.length);
+    u16(header, 4, 68); u16(header, 6, 100);
+    const width = Math.max(15, Math.min(30000, Math.round((image.width || 320) * 15)));
+    const height = Math.max(15, Math.min(30000, Math.round((image.height || 240) * 15)));
+    u16(header, 8, width); u16(header, 10, height);
+    u16(header, 28, width); u16(header, 30, height);
+    u16(header, 32, 1000); u16(header, 34, 1000);
+    return concatBytes([header, picture]);
+  }
+
+  function wordFormattingPages(runs, kind){
+    const pages = [];
+    let index = 0;
+    while(index < runs.length){
+      const page = new Uint8Array(512);
+      const chosen = [];
+      let tail = 510;
+      while(index < runs.length && chosen.length < (kind === "papx" ? 29 : 100)){
+        const run = runs[index];
+        let property = run.props;
+        if(kind === "papx"){
+          if(property.length % 2 === 0) property = concatBytes([property, new Uint8Array(1)]);
+          property = concatBytes([new Uint8Array([(property.length + 1) / 2]), property]);
+        } else {
+          property = concatBytes([new Uint8Array([property.length]), property]);
+        }
+        const at = (tail - property.length) & ~1;
+        const size = chosen.length + 1;
+        const end = (size + 1) * 4 + size * (kind === "papx" ? 13 : 1);
+        if(at < end){
+          if(!chosen.length) throw new Error("A legacy Word formatting run is too large. Export DOCX or ODT instead.");
+          break;
+        }
+        page.set(property, at);
+        chosen.push({ run: run, at: at });
+        tail = at;
+        index++;
+      }
+      chosen.forEach((item, i) => {
+        u32(page, i * 4, item.run.start);
+        page[(chosen.length + 1) * 4 + i * (kind === "papx" ? 13 : 1)] = item.at / 2;
+      });
+      u32(page, chosen.length * 4, chosen[chosen.length - 1].run.end);
+      page[511] = chosen.length;
+      pages.push({ bytes: page, start: chosen[0].run.start, end: chosen[chosen.length - 1].run.end });
+    }
+    return pages;
+  }
+
+  function richWordDocument(input){
+    const model = documentModel(input);
+    const textOffset = 2048;
+    const fragments = [], characters = [], paragraphs = [], pictures = [];
+    let chars = 0, pictureOffset = 0;
+    function append(text, run){
+      text = String(text || "").replace(/\n/g, "\u000B");
+      if(!text) return;
+      const start = textOffset + chars * 2;
+      fragments.push(text); chars += text.length;
+      characters.push({ start: start, end: textOffset + chars * 2, props: wordRunProperties(run || {}) });
+    }
+    function paragraph(runs, block, marker, tableRow){
+      const start = textOffset + chars * 2;
+      runs.forEach(run => append(run.br ? "\u000B" : run.text, run));
+      append(marker || "\r", {});
+      paragraphs.push({ start: start, end: textOffset + chars * 2,
+        props: wordParagraphProperties(block || {}, tableRow) });
+    }
+    paragraph([{ text: model.title, b: 1, size: 27 }], {});
+    model.blocks.forEach(block => {
+      if(block.type === "table"){
+        block.rows.forEach(row => {
+          row.cells.forEach(cell => paragraph(cell.runs, { inTable: true, align: cell.align }, "\u0007"));
+          paragraph([], { inTable: true }, "\u0007", row);
+        });
+        return;
+      }
+      if(block.type === "img"){
+        const data = wordPicture(block.image, pictures.length + 1);
+        const offset = pictureOffset;
+        pictures.push(data); pictureOffset += data.length;
+        paragraph([{ text: "\u0001", picture: offset }], {});
+        if(block.caption) paragraph([{ text: block.caption, i: 1 }], {});
+        return;
+      }
+      const heading = headingLevel(block.type);
+      const runs = block.runs || [{ text: block.type === "hr" ? "----------" : "" }];
+      const styled = heading ? runs.map(run => Object.assign({ b: 1, size: Math.max(16, 30 - heading * 3) }, run)) : runs;
+      if(block.type === "li") styled.unshift({ text: block.listType === "ol" ? "- " : "\u2022 " });
+      paragraph(styled, block);
+    });
+    /* Word requires an ordinary paragraph after the last table row. */
+    paragraph([], {});
+    const text = fragments.join("");
+    const encoded = wideBytes(text);
+    const formatStart = Math.ceil((textOffset + encoded.length) / 512) * 512;
+    const chpx = wordFormattingPages(characters, "chpx");
+    const papx = wordFormattingPages(paragraphs, "papx");
+    const word = new Uint8Array(formatStart + (chpx.length + papx.length) * 512);
+    u16(word, 0x00, 0xA5EC); u16(word, 0x02, 0x00C1); u16(word, 0x06, 0x0409);
+    u16(word, 0x0A, 0x1204); u16(word, 0x0C, 0x00C1);
+    u32(word, 0x18, textOffset); u32(word, 0x1C, textOffset + encoded.length);
+    u16(word, 0x20, 0x000E); u16(word, 0x3E, 0x0016);
+    u32(word, 0x40, word.length); u32(word, 0x4C, text.length); u16(word, 0x98, 0x005D);
+    word.set(encoded, textOffset);
+    const plc = new Uint8Array(16);
+    u32(plc, 4, text.length); u32(plc, 10, textOffset);
+    const clx = concatBytes([new Uint8Array([2]), biffU32(plc.length), plc]);
+    const tableParts = [clx];
+    let tableAt = clx.length, pageAt = formatStart;
+    function addPages(pages, field){
+      const bte = new Uint8Array((pages.length + 1) * 4 + pages.length * 4);
+      pages.forEach((page, i) => {
+        u32(bte, i * 4, page.start);
+        u32(bte, (pages.length + 1) * 4 + i * 4, pageAt / 512);
+        word.set(page.bytes, pageAt); pageAt += 512;
+      });
+      u32(bte, pages.length * 4, pages[pages.length - 1].end);
+      u32(word, 0x9A + field * 8, tableAt); u32(word, 0x9E + field * 8, bte.length);
+      tableParts.push(bte); tableAt += bte.length;
+    }
+    addPages(chpx, 12); addPages(papx, 13);
+    u32(word, 0x1A2, 0); u32(word, 0x1A6, clx.length);
+    const parts = [{ name: "WordDocument", data: word }, { name: "1Table", data: concatBytes(tableParts) }];
+    if(pictures.length) parts.push({ name: "Data", data: concatBytes(pictures) });
+    return compound(parts);
+  }
+
+  /* ---------------------------------------------------- PowerPoint 97 PPT */
+
+  const PPT_WIDTH = 9600, PPT_HEIGHT = 5400;
+
+  function pptColour(value, fallback){
+    const colour = colourOf(value) || fallback || "#000000";
+    const rgb = parseInt(colour.slice(1), 16);
+    return ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >>> 16);
+  }
+
+  function pptAnchor(box){
+    let x = (Number(box.x) || 0) / 100 * PPT_WIDTH;
+    let y = (Number(box.y) || 0) / 100 * PPT_HEIGHT;
+    const w = Math.max(1, (Number(box.w) || 1) / 100 * PPT_WIDTH);
+    const h = Math.max(1, (Number(box.h) || 1) / 100 * PPT_HEIGHT);
+    const angle = (Number(box.rotate) || 0) * Math.PI / 180;
+    /* OfficeArt rotates around the centre; PDF text boxes rotate around their
+       top-left origin. Move the anchor centre before applying the angle. */
+    if(angle){
+      x += (Math.cos(angle) - 1) * w / 2 - Math.sin(angle) * h / 2;
+      y += Math.sin(angle) * w / 2 + (Math.cos(angle) - 1) * h / 2;
+    }
+    return officeRecord(0xF010, concatBytes([y, x, x + w, y + h].map(value => biffU16(Math.round(value)))));
+  }
+
+  function pptText(html, plain, defaults){
+    defaults = defaults || {};
+    html = html || xml(plain || "").replace(/\n/g, "<br>");
+    if(!/<(?:p|h[1-6]|ul|ol|table|div|blockquote)[\s>]/i.test(html)) html = "<p>" + html + "</p>";
+    const blocks = blocksOf(html);
+    const paragraphs = [];
+    blocks.forEach(block => {
+      if(block.type === "table"){
+        block.rows.forEach(row => paragraphs.push({ runs: [{ text: row.cells.map(cell => cell.text).join("\t") }], align: "left" }));
+      } else if(block.type !== "img"){
+        const runs = block.runs || [];
+        if(block.type === "li") runs.unshift({ text: "\u2022 " });
+        paragraphs.push({ runs: runs, align: block.align || defaults.align || "left" });
+      }
+    });
+    if(!paragraphs.length) paragraphs.push({ runs: [{ text: plain || "" }], align: defaults.align || "left" });
+    const text = paragraphs.map(para => textOfRuns(para.runs).replace(/\n/g, "\v")).join("\r");
+    const paragraphStyles = [], characterStyles = [];
+    paragraphs.forEach(para => {
+      const length = textOfRuns(para.runs).length + 1;
+      const align = Math.max(0, ["left", "center", "right", "justify"].indexOf(para.align));
+      paragraphStyles.push(concatBytes([biffU32(length), biffU16(0), biffU32(0x0800), biffU16(align)]));
+      const runs = para.runs.length ? para.runs : [{ text: "" }];
+      runs.forEach((run, at) => {
+        const count = (run.br ? 1 : String(run.text || "").length) + (at === runs.length - 1 ? 1 : 0);
+        if(!count) return;
+        const flags = (run.b || defaults.bold ? 1 : 0) | (run.i || defaults.italic ? 2 : 0) | (run.u ? 4 : 0);
+        const size = Math.max(1, Math.min(400, Math.round(run.size ? run.size * 0.75 : defaults.size || 22)));
+        characterStyles.push(concatBytes([biffU32(count), biffU32(0x00070007), biffU16(flags),
+          biffU16(0), biffU16(size), biffU32(pptColour(run.color || defaults.color, "#000000"))]));
+      });
+    });
+    return concatBytes([
+      officeRecord(3999, biffU32(4)),
+      officeRecord(4000, wideBytes(text)),
+      officeRecord(4001, concatBytes(paragraphStyles.concat(characterStyles)))
+    ]);
+  }
+
+  function pptTextShape(id, box, html, plain, style){
+    const properties = [[0x00BF, 0x00080008], [0x01BF, 0x00100010], [0x01FF, 0x00080000]];
+    if(box.rotate) properties.unshift([4, Math.round(Number(box.rotate) * 65536)]);
+    return officeContainer(0xF004, [
+      officeRecord(0xF00A, concatBytes([biffU32(id), biffU32(0xA00)]), 2, 202),
+      officeProperties(properties), pptAnchor(box),
+      officeRecord(0xF00D, pptText(html, plain, style), 15)
+    ]);
+  }
+
+  function pptPictureShape(id, image, index){
+    return officeContainer(0xF004, [
+      officeRecord(0xF00A, concatBytes([biffU32(id), biffU32(0xA00)]), 2, 75),
+      officeProperties([[0x4104, index], [0x01BF, 0x00100010], [0x01FF, 0x00080000]]),
+      pptAnchor(image)
+    ]);
+  }
+
+  function pptDrawing(id, shapes){
+    return officeContainer(1036, [officeContainer(0xF002, [
+      officeRecord(0xF008, concatBytes([biffU32(shapes.length + 1), biffU32(id * 1024 + shapes.length)]), 0, id),
+      officeContainer(0xF003, [officeContainer(0xF004, [
+        officeRecord(0xF009, new Uint8Array(16), 1),
+        officeRecord(0xF00A, concatBytes([biffU32(id * 1024), biffU32(5)]), 2)
+      ])].concat(shapes))
+    ])]);
+  }
+
+  function pptSlideAtom(master){
+    return officeRecord(1007, concatBytes([biffU32(16), new Uint8Array(8), biffU32(master),
+      biffU32(0), biffU16(7), biffU16(0)]), 2);
+  }
+
+  function pptColourScheme(background){
+    return officeRecord(2032, concatBytes([background, "#000000", "#808080", "#000000",
+      "#cc9900", "#3333cc", "#ccccff", "#b2b2b2"].map(value => biffU32(pptColour(value)))), 0, 1);
+  }
+
+  function legacyDeckReport(deck){
+    const counts = { tables: 0, builds: 0, transitions: 0, notes: 0 };
+    ((deck && deck.slides) || []).forEach(slide => {
+      counts.tables += (slide.tables || []).length;
+      counts.builds += Object.keys(slide.builds || {}).filter(key => !!slide.builds[key]).length;
+      if(slide.notes) counts.notes++;
+    });
+    if(deck && deck.transition && deck.transition !== "none") counts.transitions = 1;
+    return counts;
+  }
+
+  function pptDocument(deck, options){
+    deck = deck || {}; options = options || {};
+    const slides = Array.isArray(deck.slides) ? deck.slides : [];
+    if(!slides.length) throw new Error("Add a slide before exporting a legacy presentation.");
+    if(slides.length > 1000) throw new Error("Legacy PowerPoint export supports up to 1000 slides.");
+    const theme = options.theme || {};
+    const background = colourOf(theme.bg) || "#ffffff";
+    const ink = colourOf(theme.ink) || "#000000";
+    const pictureParts = [], bses = [];
+    let pictureOffset = 0;
+    const drawings = [];
+    const slideRecords = slides.map((slide, i) => {
+      const drawingId = i + 2;
+      const shapes = [];
+      let id = drawingId * 1024;
+      const texts = Array.isArray(slide.texts) ? slide.texts : [];
+      if(texts.length){
+        texts.forEach(box => shapes.push(pptTextShape(++id, box, box.html, box.text,
+          { size: Math.max(1, (Number(box.size) || 2) / 100 * PPT_HEIGHT / 8),
+            color: box.color || ink, bold: box.bold, italic: box.italic, align: box.align })));
+      } else {
+        const title = slide.layout === "title";
+        shapes.push(pptTextShape(++id, { x: 6, y: title ? 30 : 6, w: 88, h: 18 },
+          slide.titleHtml, slide.title, { size: title ? 36 : 30, bold: true, color: ink }));
+        if(slide.body || slide.bodyHtml) shapes.push(pptTextShape(++id,
+          { x: 8, y: title ? 55 : 29, w: 84, h: title ? 28 : 60 },
+          slide.bodyHtml, slide.body, { size: 22, color: ink }));
+      }
+      const images = (slide.images || []).slice();
+      if(slide.img) images.unshift({ src: slide.img, x: 15, y: 35, w: 70, h: 55 });
+      images.forEach(image => {
+        const data = dataUrl(image.src);
+        const blip = legacyBlip(data);
+        if(!blip) throw new Error("Legacy PowerPoint pictures must be PNG or JPEG. Export PPTX or ODP for this image type.");
+        bses.push(legacyBse(blip, pictureOffset, false));
+        pictureParts.push(blip.bytes); pictureOffset += blip.bytes.length;
+        shapes.push(pptPictureShape(++id, image, bses.length));
+      });
+      (slide.tables || []).forEach(table => {
+        const rows = table.cells || [];
+        rows.forEach((row, r) => row.forEach((value, c) => {
+          shapes.push(pptTextShape(++id, {
+            x: Number(table.x) + Number(table.w) * c / Math.max(1, row.length),
+            y: Number(table.y) + Number(table.h) * r / Math.max(1, rows.length),
+            w: Number(table.w) / Math.max(1, row.length), h: Number(table.h) / Math.max(1, rows.length)
+          }, "", String(value == null ? "" : value), { size: 16, color: ink, bold: !!table.header && r === 0 }));
+        }));
+      });
+      if(shapes.length >= 1024) throw new Error("A legacy PowerPoint slide has too many objects. Split the slide or export PPTX.");
+      drawings.push({ id: drawingId, count: shapes.length + 1 });
+      return officeContainer(1006, [pptSlideAtom(2), pptDrawing(drawingId, shapes),
+        pptColourScheme(colourOf(slide.bg) || background)]);
+    });
+
+    const font = new Uint8Array(68);
+    font.set(wideBytes("Arial")); font[67] = 0x22;
+    const environment = officeContainer(1010, [
+      officeContainer(2005, [officeRecord(4023, font)]),
+      officeRecord(4003, concatBytes([biffU16(1), biffU32(0), biffU32(0)]), 0, 4)
+    ]);
+    const master = officeContainer(1016, [pptSlideAtom(0), pptDrawing(1, []), pptColourScheme(background)]);
+    function persist(id, slideId){
+      return officeRecord(1011, concatBytes([biffU32(id), biffU32(0), biffU32(0), biffU32(slideId), biffU32(0)]));
+    }
+    const docAtom = new Uint8Array(40);
+    u32(docAtom, 0, PPT_WIDTH); u32(docAtom, 4, PPT_HEIGHT);
+    u32(docAtom, 8, 5400); u32(docAtom, 12, 7200);
+    u32(docAtom, 16, 1); u32(docAtom, 20, 1); u16(docAtom, 32, 1);
+    const dgg = new Uint8Array(16 + (drawings.length + 1) * 8);
+    u32(dgg, 0, (slides.length + 2) * 1024);
+    u32(dgg, 4, drawings.length + 2);
+    u32(dgg, 8, drawings.reduce((n, drawing) => n + drawing.count, 1));
+    u32(dgg, 12, drawings.length + 1);
+    [{ id: 1, count: 1 }].concat(drawings).forEach((drawing, i) => {
+      u32(dgg, 16 + i * 8, drawing.id); u32(dgg, 20 + i * 8, drawing.count);
+    });
+    const drawingGroup = [officeRecord(0xF006, dgg)];
+    if(bses.length) drawingGroup.push(officeContainer(0xF001, bses, bses.length));
+    const document = officeContainer(1000, [officeRecord(1001, docAtom, 1), environment,
+      officeContainer(1035, [officeContainer(0xF000, drawingGroup)]),
+      officeRecord(4080, persist(2, 0x80000000), 15, 1),
+      officeContainer(4080, slides.map((slide, i) => persist(i + 3, 256 + i))), officeRecord(1002)]);
+    const parts = [document, master].concat(slideRecords);
+    let offset = 0;
+    const offsets = parts.map(part => { const start = offset; offset += part.length; return start; });
+    const directoryOffset = offset;
+    const directory = officeRecord(6002, concatBytes([biffU32(1 | (parts.length << 20))].concat(offsets.map(biffU32))));
+    offset += directory.length;
+    const edit = officeRecord(4085, concatBytes([
+      biffU32(256), biffU16(0), new Uint8Array([0, 3]), biffU32(0), biffU32(directoryOffset),
+      biffU32(1), biffU32(parts.length + 1), biffU16(options.slideshow ? 11 : 1), biffU16(0)
+    ]));
+    const currentUser = officeRecord(4086, concatBytes([
+      biffU32(20), biffU32(0xE391C05F), biffU32(offset), biffU16(7), biffU16(0x03F4),
+      new Uint8Array([3, 0, 0, 0]), encoder.encode("Quartet"), biffU32(8)
+    ]));
+    const streams = [{ name: "PowerPoint Document", data: concatBytes(parts.concat([directory, edit])) },
+      { name: "Current User", data: currentUser }];
+    if(pictureParts.length) streams.push({ name: "Pictures", data: concatBytes(pictureParts) });
+    return compound(streams);
   }
 
   /* ------------------------------------------------------------ BIFF8 XLS */
@@ -1628,6 +2159,8 @@
     if(!m) return null;
     let col = 0;
     for(let i = 0; i < m[2].length; i++) col = col * 26 + (m[2].charCodeAt(i) - 64);
+    if(col > 256 || Number(m[4]) < 1 || Number(m[4]) > 65536)
+      throw new Error("Excel 97-2003 (.xls) formula references support at most 65,536 rows and 256 columns. Export XLSX or OpenDocument for larger references.");
     return { row: parseInt(m[4], 10) - 1, col: col - 1,
       colAbs: m[1] === "$", rowAbs: m[3] === "$" };
   }
@@ -1768,8 +2301,9 @@
   function xlsDocument(input){
     const book = input || { tabs: [] };
     const tabs = Array.isArray(book.tabs) ? book.tabs : [];
-    const valueOf = Object.prototype.hasOwnProperty.call(input, "valueOf") &&
-      typeof input.valueOf === "function" ? input.valueOf : null;
+    tabs.forEach(tab => validateSheetBounds(tab, 65536, 256, "Excel 97-2003 (.xls) export"));
+    const valueOf = Object.prototype.hasOwnProperty.call(book, "valueOf") &&
+      typeof book.valueOf === "function" ? book.valueOf : null;
     const fonts = [{ b: 0, i: 0, u: 0 }];
     const fontIndex = {};
     const xfs = [{ font: 0, fmt: 0, style: true, align: 0 }];
@@ -1814,15 +2348,18 @@
 
     const used = { rows: 1, cols: 1 };
     tabs.forEach(tab => {
-      Object.keys(tab.cells || {}).forEach(ref => {
-        const m = /^([A-Z]+)(\d+)$/.exec(ref);
-        if(!m) return;
-        let col = 0;
-        for(let i = 0; i < m[1].length; i++) col = col * 26 + (m[1].charCodeAt(i) - 64);
-        used.rows = Math.max(used.rows, parseInt(m[2], 10));
-        used.cols = Math.max(used.cols, col);
+      const refs = new Set(Object.keys(tab.cells || {}).concat(Object.keys(tab.style || {})));
+      refs.forEach(ref => {
+        const point = sheetCellRef(ref);
+        used.rows = Math.max(used.rows, point.row + 1);
+        used.cols = Math.max(used.cols, point.col + 1);
         xfFor((tab.style && tab.style[ref]) || null);
       });
+      (tab.merges || []).forEach(merge => {
+        used.rows = Math.max(used.rows, merge.r2 + 1); used.cols = Math.max(used.cols, merge.c2 + 1);
+      });
+      Object.keys(tab.heights || {}).forEach(row => { used.rows = Math.max(used.rows, Number(row) + 1); });
+      Object.keys(tab.widths || {}).forEach(col => { used.cols = Math.max(used.cols, Number(col) + 1); });
     });
     if(!tabs.length) tabs.push({ name: "Sheet1", cells: {}, style: {}, merges: [], widths: {}, heights: {} });
 
@@ -1883,14 +2420,10 @@
         u16(rec, 10, 0); u16(rec, 12, 0x0100); u16(rec, 14, 0);
         parts.push(biff(0x0208, rec));
       });
-      Object.keys(tab.cells || {}).forEach(ref => {
-        const m = /^([A-Z]+)(\d+)$/.exec(ref);
-        if(!m) return;
-        let col = 0;
-        for(let i = 0; i < m[1].length; i++) col = col * 26 + (m[1].charCodeAt(i) - 64);
-        col -= 1;
-        const row = parseInt(m[2], 10) - 1;
-        const raw = String(tab.cells[ref] || "");
+      const refs = new Set(Object.keys(tab.cells || {}).concat(Object.keys(tab.style || {})));
+      refs.forEach(ref => {
+        const point = sheetCellRef(ref), row = point.row, col = point.col;
+        const raw = String(tab.cells && tab.cells[ref] != null ? tab.cells[ref] : "");
         const st = (tab.style && tab.style[ref]) || null;
         const xf = xfFor(st);
         if(raw.charAt(0) === "="){
@@ -1929,15 +2462,22 @@
             new DataView(out.buffer).setFloat64(6, excelSerial(kind.value), true);
             parts.push(biff(0x0203, out));
           } else {
-            parts.push(biff(0x0204, labelRecord(row, col, xf, raw)));
+            const label = labelRecord(row, col, xf, raw);
+            if(label.length > 8224) throw new Error("Excel 97-2003 (.xls) text is too long for this exporter. Export XLSX or OpenDocument to retain it.");
+            parts.push(biff(0x0204, label));
           }
+        } else if(st){
+          const blank = new Uint8Array(6);
+          u16(blank, 0, row); u16(blank, 2, col); u16(blank, 4, xf);
+          parts.push(biff(0x0201, blank));
         }
       });
       const merges = tab.merges || [];
-      if(merges.length){
-        const out = new Uint8Array(2 + merges.length * 8);
-        u16(out, 0, merges.length);
-        merges.forEach((m, i) => {
+      for(let first = 0; first < merges.length; first += 1027){
+        const batch = merges.slice(first, first + 1027);
+        const out = new Uint8Array(2 + batch.length * 8);
+        u16(out, 0, batch.length);
+        batch.forEach((m, i) => {
           const at = 2 + i * 8;
           u16(out, at, m.r1); u16(out, at + 2, m.r2); u16(out, at + 4, m.c1); u16(out, at + 6, m.c2);
         });
@@ -1989,7 +2529,10 @@
   API.odp = odpDocument;
   API.fodp = flatDeck;
   API.odfFormula = odfFormula;
-  API.doc = wordDocument;
+  API.doc = richWordDocument;
+  API.ppt = pptDocument;
+  API.pps = function(deck, options){ return pptDocument(deck, Object.assign({}, options, { slideshow: true })); };
+  API.legacyDeckReport = legacyDeckReport;
   API.xls = xlsDocument;
   API.biffFormula = biffRpn;
   API.cfb = compound;

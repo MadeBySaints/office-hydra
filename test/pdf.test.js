@@ -278,3 +278,66 @@ test("a LibreOffice-written PDF keeps its text runs and positions", async () => 
   assert.match(deck.slides[0].body, /Revenue grew 12%/);
   assert.match(deck.slides[0].body, /Alpha 7/);
 });
+
+function pagesFixture(count){
+  const { Builder } = require('./fixtures/pdf-builder.js');
+  const builder = new Builder();
+  builder.text('%PDF-1.4\n');
+  builder.object(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  const font = 3 + count * 2;
+  builder.object(2, '<< /Type /Pages /Count ' + count + ' /Kids [' +
+    Array.from({length:count},(_,i)=>(3+i*2)+' 0 R').join(' ') + '] >>');
+  for(let i=0;i<count;i++){
+    const page=3+i*2;
+    builder.object(page, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 '+font+' 0 R >> >> /Contents '+(page+1)+' 0 R >>');
+    builder.object(page+1, '<< /Length {{LEN}} >>', Buffer.from('BT /F1 12 Tf 72 720 Td (Page '+(i+1)+') Tj ET'));
+  }
+  builder.object(font,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  return builder.finish(1);
+}
+
+test('imports every page beyond the former twenty-page cap and supports explicit ranges', async()=>{
+  const fixture=pagesFixture(25);
+  const all=await Pdf.read(fixture,options);
+  assert.equal(all.pages.length,25);
+  assert.equal(all.pages[24].texts[0].text,'Page 25');
+  const range=await Pdf.read(fixture,{...options,startPage:21,endPage:23});
+  assert.equal(range.pageCount,25);
+  assert.equal(range.pages.length,3);
+  assert.equal(range.startPage,21);
+  assert.equal(range.endPage,23);
+  assert.equal(range.pages[0].texts[0].text,'Page 21');
+});
+
+test('dense pages retain more than 320 positioned text boxes',async()=>{
+  const content=Array.from({length:400},(_,i)=>'BT /F1 10 Tf '+(10+i%8*72)+' '+(780-Math.floor(i/8)*14)+' Td (Cell'+i+') Tj ET').join('\n');
+  const result=await Pdf.read(textPage(content),options);
+  assert.equal(result.pages[0].texts.length,400);
+  assert.ok(result.pages[0].texts.some(box=>box.text==='Cell399'));
+});
+
+test('rotated text keeps its editable text-box rotation',async()=>{
+  const result=await Pdf.read(textPage('BT /F1 12 Tf 0 1 -1 0 100 100 Tm (Vertical) Tj ET'),options);
+  assert.equal(result.pages[0].texts[0].text,'Vertical');
+  assert.equal(result.pages[0].texts[0].rotate,-90);
+  assert.equal(Pdf.deckFrom(result,'Rotated').slides[0].texts[0].rotate,-90);
+});
+
+test('a PDF storage-budget failure requests a range instead of silently dropping pages',async()=>{
+  await assert.rejects(Pdf.read(pagesFixture(25),{...options,budgetBytes:100}),error=>error.code==='PDF_PAGE_RANGE'&&error.pageCount===25);
+});
+
+test('PDF widgets keep choice options and checkbox state as inert form data',async()=>{
+  const annots=[
+    '<< /Type /Annot /Subtype /Widget /Rect [72 500 250 530] /FT /Ch /T (Colour) /V (blue) /Opt [(red) (blue)] >>',
+    '<< /Type /Annot /Subtype /Widget /Rect [72 450 100 480] /FT /Btn /T (Accept) /V /Yes >>'
+  ];
+  const result=await Pdf.read(textPage('',{annots}),options);
+  const choice=result.pages[0].texts.find(box=>box.form&&box.form.name==='Colour');
+  assert.equal(choice.form.control,'choice');
+  assert.deepEqual(choice.form.options,[{value:'red',label:'red'},{value:'blue',label:'blue'}]);
+  assert.equal(choice.form.value,'blue');
+  const checkbox=result.pages[0].texts.find(box=>box.form&&box.form.name==='Accept');
+  assert.equal(checkbox.form.control,'checkbox');
+  assert.equal(checkbox.form.checked,true);
+});

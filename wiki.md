@@ -3,15 +3,15 @@
 How the suite works and why. Paths are in `index.md`; rules and commands in
 `AGENTS.md`.
 
-Last verified: 2026-12-12 · scrolling regressions checked · v3.1.0 · one window with Docs/Sheets/Slides/Photos
+Last verified: 2026-12-12 · office compatibility expansion checked · v3.1.0 · one window with Docs/Sheets/Slides/Photos
 tabs, a navigation-guarded, sandboxed shell with
-a CSP and sender-checked IPC, undo/redo, a 10,000 × 256 sheet grid with 90-row
+a CSP and sender-checked IPC, undo/redo, a 1,048,576 × 16,384 sheet grid with row/column
 windowing, merges, number formats, named ranges, live XLSX charts and styled
 XLSX/ODS/XLS import/export, DOCX/ODT/DOC/FODT/RTF/EPUB import and export,
 Docs safe links/image budget/table tools/find options,
 PPTX import with themes/layouts/group transforms, a per-layout deck master,
 editable slide tables and positioned text boxes, a presenter window,
-PPTX/ODP/FODP export, PDF import with exact text geometry, forms/notes and
+PPTX/PPT/PPS/ODP/FODP export, PDF import with exact text geometry, forms/notes and
 Standard-handler decryption, per-element builds and PPTX timing, VBA projects
 copied but never run, per-file version history, search across every file, the
 Fabric.js Photos editor with tabs, saved projects and annotation, and BYOC
@@ -131,7 +131,7 @@ and the `.docx` page size, margins, header and footer, never the stored HTML.
 {
   name: "Budget",
   active: 0,                       // active tab index
-  rows: 40, cols: 12,              // grid size (8–10,000 rows, 4–256 columns)
+  rows: 40, cols: 12,              // grid size (8–1,048,576 rows, 4–16,384 columns)
   freeze: false,                   // keep the first row visible while scrolling
   freezeCol: false,                // keep the first column visible too
   names: { Q4_Revenue: "Sheet1!A1:B4" },   // named ranges, expanded in formulas
@@ -183,7 +183,7 @@ boxes for a PDF page (`kind` is `text`, `form`, `note` or `link`, and `size` is
 percent of slide height). `normalize()` in `js/slides.js` fills missing fields —
 extend it when adding slide data so old decks keep opening. A document, sheet or
 deck may also carry `vba: { name, data, size }` (base64 `vbaProject.bin`); it is
-opaque, capped at 2 MB, saved with the file and copied to OOXML export, never run.
+opaque, capped at 16 MiB, saved with the file and copied to OOXML export, never run.
 
 **Connectors — Discord, BYOC** (`<userData>\connectors.json`, not a file entry)
 
@@ -280,7 +280,7 @@ edit burst the renderer sends the tab's serialised canvas (plus its original
 data URL, name and size) through `window.desktop.photos.save`, and the shell
 writes `<userData>\photos\<id>.json` with a small `.meta` beside it, pruning to
 ten. localStorage and `App.files` never see a pixel, so a 12 MP photo cannot
-exhaust the ~5 MB quota, and the lifecycle is still "open → edit → export" with
+exhaust the document storage budget, and the lifecycle is still "open → edit → export" with
 a reopenable stop in between. See §6a.
 
 **Version history.** `Files.save()` also calls `App.versions.maybe(id, payload)`,
@@ -302,7 +302,7 @@ without a reload. Its Export and Back up buttons sit in the same pane.
 serialises the whole profile with `collectBackup()` and sends it through
 `window.desktop.backups.save`; `desktop/main.js` writes
 `<userData>/backups/quartet-<ISO stamp>.json` and deletes all but the newest
-seven. They live on disk because localStorage is roughly 5 MB and already holds
+seven. They live on disk because the document store has a finite operating budget and already holds
 the documents. File → Back up lists them with their size and restores through
 the same confirmation path as a downloaded backup; the pane also shows how much
 of the quota is in use.
@@ -649,8 +649,8 @@ Compound File (`js/formats/cfb.js`); `js/formats/xls.js` keeps sheet names,
 values, cached formula results, merges, basic fonts and date formats. `.xlsb`
 is a ZIP of binary parts and `js/formats/xlsb.js` keeps sheet names, shared
 strings and the common cell records. `.dbf`, `.wk1` and `.slk` have their own
-small readers. All five share `js/formats/legacy-sheets.js`, which cuts a
-workbook to the 10,000 × 256 grid and creates it through `App.files.create`. The
+small readers. All five share `js/formats/legacy-sheets.js`, which bounds a
+workbook to the 1,048,576 × 16,384 grid and creates it through `App.files.create`. The
 import summary always names what was left behind (charts, pictures, colours,
 .xlsb styles and dates); nothing is invented to look complete.
 
@@ -676,20 +676,18 @@ counts unsupported objects. It is structural, not a Word clone — masters, them
 floating shapes and fields are dropped, and the UI says so.
 
 **Every offered export is a real file.** `js/formats/writers.js` builds ODT,
-FODT, ODS, FODS, ODP, FODP, RTF, EPUB, Word 97 `.doc` and BIFF8 `.xls` from the
-same shapes the editors use. ODF needs its `mimetype` entry first and stored,
-plus `xmlns:of` for formulas; the DOC/XLS writers build a small compound file.
-Tests read every output back with the existing reader, and the writers were also
-checked with LibreOffice headless. The `.doc` writer carries paragraphs, list
-markers and table cells only: Word 97 run/table/picture structures are not
-written, and the export toast says so. Use `.docx` or `.odt` for rich content.
-`.ppt` is deliberately absent: there is no
-reliable PowerPoint 97 binary writer, and a renamed `.pptx` would be the "HTML
-with a .doc extension" mistake again. Use `.pptx` or `.odp`. ODF, RTF and EPUB
-cannot carry VBA.
+FODT, ODS, FODS, ODP, FODP, RTF, EPUB, Word 97 DOC, BIFF8 XLS and PowerPoint
+97 PPT/PPS. DOC preserves common run formatting, actual tables and inline
+PNG/JPEG pictures. PPT/PPS preserve editable text, basic run styles, rotation
+and pictures; tables flatten to editable text boxes, while notes, builds and
+transitions are omitted with a notice. CFB uses a balanced directory tree and
+DIFAT sectors for larger streams. Tests check containers and round trips;
+LibreOffice headless independently verifies native Office output. ODF, RTF and
+EPUB cannot carry VBA. Sparse ODS/FODS export compresses empty rows/cells, while
+BIFF8 XLS refuses data outside its own 65,536 × 256 format bounds.
 
 **Extra importers say exactly what they do.** Flat ODF reuses the ODF reader on
-one XML document. `.odg` maps drawing pages to slides and skips vectors. A
+one XML document. `.odg` maps drawing pages to slides and common vectors to a safe SVG layer. A
 legacy iWork package is read from its `index.xml`; a modern IWA package has no
 public schema here, so Quartet uses its embedded `preview.pdf` through the PDF
 reader — real pages and editable text, not a native parse. `.wpd` extracts
@@ -702,13 +700,17 @@ are hidden when boxes exist. Annotations (text, free text, note, link, widget)
 become boxes or notes; `/Contents` and field values import. Clipping paths apply
 to painted vectors. The Standard security handler in `js/formats/pdfcrypt.js`
 opens RC4/AES files with an empty or entered password; non-Standard handlers are
-refused. Rotated glyphs, live form behaviour and some annotation appearance are
-approximate, and the 20-page/320-box caps remain. This is not a PDF editor: the
+refused. Rotated text retains its angle. Text, checkbox, radio and choice fields
+have inert controls that persist values; no JavaScript, actions or calculations
+run. Export flattens field values rather than producing live AcroForms. Import
+accepts up to 1,000 selected pages within an explicit storage budget, with up
+to 20,000 text boxes per page. Larger inputs request a smaller range; complex
+fonts and annotation appearances remain approximate. This is not a PDF editor: the
 source file is never modified.
 
 **VBA is copied, never run.** `js/formats/vba.js` reads
 `word|xl|ppt/vbaProject.bin` as opaque bytes, stores base64 in the file payload
-(2 MB ceiling), and adds the part, `application/vnd.ms-office.vbaProject`
+(16 MiB ceiling), and adds the part, `application/vnd.ms-office.vbaProject`
 content type and relationship on OOXML export so the file becomes
 `.docm`/`.xlsm`/`.pptm`. The renderer never parses, `eval`s or executes it, and
 no code path calls a macro. Digital signatures are not copied; a password-locked
@@ -739,7 +741,7 @@ Rules survive save/reopen and are written as XLSX `dataValidations` (`list`,
 **Formula errors are Excel codes.** `valueIn()` returns `#DIV/0!`, `#REF!`,
 `#NAME?`, `#VALUE!` or `#NUM!` instead of one generic error; an error in a cell
 referenced by another formula propagates through ranges and arithmetic. A
-missing sheet or a reference outside the 10,000 × 256 grid is `#REF!`, an unknown
+missing sheet or a reference outside the 1,048,576 × 16,384 grid is `#REF!`, an unknown
 function or undefined name is `#NAME?`, and `IFERROR` catches a non-finite result.
 `js/formula.js` is DOM-free and `test/formula.test.js` has 60 table-driven cases
 covering precedence, ranges, aggregates, criteria, cross-sheet refs, named ranges
@@ -913,7 +915,7 @@ node -e "console.log(require('@electron/asar').listPackage('dist/office/win-unpa
 | A second launch opens no new window | By design: there is one window. It switches to the requested tab, or opens the associated file, in the running instance. |
 | `Cannot read properties of null (reading 'from')` while packing | electron-builder keeps configuration state in-process; each target script runs one build and exits, never two in one process. |
 | `--smoke` prints nothing | Three causes: you ran the portable `.exe` (it swallows stdout — use `win-unpacked\Quartet Office.exe`); another Quartet build is already running (the single-instance lock is app-wide, so the new process exits silently even with a different `APPDATA`); or `NODE_OPTIONS` is set in the shell (packaged Electron rejects it — run with `env -u NODE_OPTIONS`). |
-| Editor says "storage is full" | `localStorage` quota hit (~5–10 MB per origin). The saved indicator stays on "Not saved — storage full"; export or back up, delete a file, then click the indicator to retry. Large slide images (data URLs) are the usual culprit. |
+| Editor says "storage is full" | Document storage budget reached (64 MiB desktop; 5 MiB browser preview). The saved indicator stays on "Not saved — storage full"; export or back up, delete a file, then click the indicator to retry. Large slide images (data URLs) are the usual culprit. |
 | Discord says "401 Unauthorized" | The token was rotated or copied wrong. Discord tokens are shown once; paste a fresh one in Connectors and press Test connection. A webhook URL from another channel must be replaced, not edited. |
 | Connectors lists no servers | The bot is not a member of any server. Invite your own Discord application with the `bot` scope, then Refresh. The bot needs View Channel and Send Messages in the target channel. |
 | Send works but nothing appears | Bot mode needs a channel selected under the right server (webhooks are bound to their own channel). A webhook deleted in Discord returns 404 — make a new one and save it. |
@@ -941,12 +943,12 @@ node -e "console.log(require('@electron/asar').listPackage('dist/office/win-unpa
 | The deck master overrides the theme | A master background/ink/face is a literal override; a background alone picks a readable text colour automatically. Untick its checkbox (or Reset) to follow the theme again. |
 | XLSX opens with no colours or borders | The styles registry is serialised after the sheets; if a fill/border/format is missing, check `xl/styles.xml` first and confirm the cell carries `s="n"`. Font colour is not stored (only bold/italic/underline). |
 | Email says sign-in failed | Use an app password where the provider requires one, choose STARTTLS on 587 or TLS on 465 (not `none`), and make sure the From address is one the server accepts. A server without STARTTLS on that port is refused rather than sending in clear text. |
-| A cross-sheet formula shows `#REF!` | The sheet name must exist (quotes around names with spaces: `='Q4 plan'!A1`). A renamed sheet makes the old reference `#REF!`; the formula is not rewritten on rename. A row or column outside the 10,000 × 256 grid is also `#REF!`. |
+| A cross-sheet formula shows `#REF!` | The sheet name must exist (quotes around names with spaces: `='Q4 plan'!A1`). A renamed sheet makes the old reference `#REF!`; the formula is not rewritten on rename. A row or column outside the 1,048,576 × 16,384 grid is also `#REF!`. |
 | The sheet scrolls past the painted rows | The grid paints a 90-row window plus spacers. `windowScroll()` rebuilds during the scroll event, using row elements as anchors and saved heights for jumps beyond the rendered window. Check both top and bottom jumps, resized rows and first-column merges. Spacer cells must never enter the selection. |
 | The scrolling smoke check misses row 400 | Hidden `--smoke` windows disable background throttling. The probe waits up to one second for a native scroll event and the last row instead of assuming a 120 ms sleep is sufficient. Inspect `scrollEvents` and `lastRow` in `SMOKE_PERF`. |
 | A chart imported from XLSX has no values | The chart part had no numeric cache and its `c:f` reference is outside the sheet or names an unknown sheet. `resolveImportedSpec()` resolves readable refs; otherwise the import counts it in `chartsSkipped`. |
-| An exported `.ppt` is missing | That format is not offered on purpose. Export `.pptx` or `.odp`; Quartet has no reliable PowerPoint 97 binary writer. |
-| A macro-enabled file exports without its VBA | The project was over 2 MB, was not a compound file, or the target is ODF/RTF/EPUB, which cannot carry VBA. Use `.docm`/`.xlsm`/`.pptm`; macros are never run. |
+| An exported `.ppt` loses effects or table structure | PPT/PPS write native editable text and pictures, but flatten tables and omit notes/builds/transitions. Use PPTX for those features. |
+| A macro-enabled file exports without its VBA | The project was over 16 MiB, was not a compound file, or the target is ODF/RTF/EPUB, which cannot carry VBA. Use `.docm`/`.xlsm`/`.pptm`; macros are never run. |
 | An encrypted PDF is refused | Only the Standard security handler is implemented. A certificate/public-key handler or `/Perms` check is outside it; a wrong password also refuses. |
 | A formula shows `#DIV/0!` or `#VALUE!` | `#DIV/0!` means a division by zero or an empty denominator; `#VALUE!` means the expression is malformed or a function produced a non-number (for example `=1+`). `#NAME?` is an unknown function or undefined name; `#NUM!` is a non-finite result without a division. Fix the formula; the cell shows the code exactly as Excel would. |
 | A validated cell accepted a pasted value | Validation runs when the cell editor or formula bar commits, not on paste. Paste first, then edit the cell to trigger the rule; the XLSX export still carries the rule. |
@@ -968,7 +970,7 @@ node -e "console.log(require('@electron/asar').listPackage('dist/office/win-unpa
 | Photos lost its edits after closing | Projects are saved only through the desktop bridge (`window.desktop.photos`). In a plain browser run there is no store, so export first. On the desktop, look in Photos → Recent — a tab is saved under its own id after each edit; ten unpinned projects are kept, and an eleventh save asks before pruning. Pin a project to keep it. |
 | Photos Ctrl+Z rewinded a different photo | Each tab has its own history scope; if a scope is reused, undo can cross documents. Scopes come from `newTab()` and are cleared on open/close — check `App.apps.photos.scope()` matches the visible tab. |
 | A saved photo reopened without its adjustments | Fabric ignores properties it does not know. New layer state must be added to `PHOTO_PROPS` so `toObject()` writes it; otherwise only the pixels survive. |
-| The grid stops at 10,000 × 256 | That is `MAX_ROWS`/`MAX_COLS` in `js/sheets.js`. Only 90 rows are in the DOM; the spacers keep the real scroll height. A 400 × 60 open measured 33 ms and a committed edit 2.6 ms on the reference machine, with row 400 correct after scrolling. |
+| The grid stops at 1,048,576 × 16,384 | These are Excel reference bounds in `MAX_ROWS`/`MAX_COLS`. Row/column windows and compressed spacers reach the far corner without rendering empty cells. Filled data and dense actions retain explicit budgets. |
 | No automatic backup appeared | They need the desktop bridge (`window.desktop.backups`), are written at most once per 20 h, and only when the profile has files. The Back up pane shows the existing ones and their size. |
 
 ## 10. Decisions on record
@@ -991,7 +993,7 @@ node -e "console.log(require('@electron/asar').listPackage('dist/office/win-unpa
   the project: copied unmodified into `vendor/`, licence included, loaded by a
   `<script>` tag, and used only by `js/photos.js`. No bundler or npm runtime dep.
 - **Photos is not a file app, but it does reopen work** — a photo does not fit
-  localStorage's ~5 MB quota, so pixels are saved as JSON files in the profile's
+  localStorage's document storage budget, so pixels are saved as JSON files in the profile's
   `photos\` folder through IPC (ten unpinned, pinned exempt, 11th save asks),
   never in `quartet.files`. That gives
   tabs, crash recovery and “reopen yesterday's photo” without a second store or
@@ -1013,7 +1015,7 @@ node -e "console.log(require('@electron/asar').listPackage('dist/office/win-unpa
   Numbering may live on the paragraph or its style, so both are read.
 - **Docs pictures are re-encoded once, at insert** — the editor keeps a fitted
   JPEG/PNG data URL, not the original file. That is what keeps a 12 MP photo from
-  exhausting the 5 MB localStorage quota; transparency is preserved by choosing
+  exhausting the document storage budget; transparency is preserved by choosing
   PNG, and opaque images get a white matte behind JPEG.
 - **Version history is on disk, per file, throttled** — a second document store
   would fight the localStorage quota; ten snapshots per file beside the backups
@@ -1062,14 +1064,14 @@ node -e "console.log(require('@electron/asar').listPackage('dist/office/win-unpa
   state is already JSON on every save, so a snapshot stack is fewer moving parts
   than per-operation inverse functions, and it cannot drift from what is stored.
 - **Backups on disk, not in localStorage** — the store is the documents; a second
-  copy would compete for the same ~5 MB quota and fail exactly when it matters.
-- **A windowed grid instead of an infinite one** — 10,000 × 256 is the data
-  limit; only 90 rows are real DOM nodes and spacers carry the scroll height, so
+  copy would compete for the same document storage budget and fail exactly when it matters.
+- **A windowed grid instead of an infinite one** — 1,048,576 × 16,384 is the data
+  limit; only a row/column window is painted and compressed spacers carry the logical scroll range, so
   repaint stays instant without pretending the sheet is infinite.
-- **No `.ppt` writer** — a real PowerPoint 97 binary needs a master, persist
-  directory and record tree that could not be validated reliably. Renaming a
-  `.pptx` would repeat the fake `.doc` mistake, so Slides offers `.pptx` and
-  `.odp` instead.
+- **Native legacy writers** — PPT/PPS carry a master, persist directory,
+  OfficeArt shapes and real binary records, independently opened by LibreOffice.
+  DOC writes CHPX/PAPX and table/picture structures. Unsupported legacy features
+  remain named limits rather than renamed modern containers.
 - **VBA copied, never run** — a macro is part of the user's file, but executing
   it would break the offline, sandboxed, no-ambient-authority model. The bytes
   travel and the UI says "never run".
@@ -1077,6 +1079,22 @@ node -e "console.log(require('@electron/asar').listPackage('dist/office/win-unpa
   the layout the user wanted to edit. Each line keeps its page geometry; the old
   fields remain as a fallback for simple files and older decks.
 
+
+## December 2026 compatibility verification
+
+Desktop storage uses a 64 MiB operating budget below the pinned Electron
+engine's quota; browser preview stays at 5 MiB. Usage and write refusal share
+one byte-count helper. File creation writes payload before index and removes
+the payload if the index fails, avoiding ghost files. Opaque VBA preservation
+is capped at 16 MiB and remains byte-for-byte, without execution or signatures.
+
+ABW/ZABW import supports common rich text, lists, nested tables and embedded
+raster pictures. DIF imports typed values. VSDX import uses cached ShapeSheet
+values and page/master relationships: common vectors are an SVG image layer,
+with separately editable text. Visio formulas and live diagram semantics are
+not evaluated. Modern iWork still depends on embedded PDF previews, WordPerfect
+still primarily extracts text, and WPS/HWP/PUB are unsupported. The current
+matrix and resource budgets are in `docs/COMPATIBILITY.md`.
 <!-- lore:start -->
 <!-- lore:managed -->
 _Lore maintains this section. Anything outside the lore markers is left alone._

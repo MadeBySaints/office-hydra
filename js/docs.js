@@ -1022,9 +1022,9 @@
     try {
       const output = writers[ext](writerModel());
       download(docTitle() + "." + ext, output, type);
-      toast(label + " exported" + (ext === "doc" ? " — text only; runs, tables and pictures stay in .docx/.odt" : ""));
+      toast(label + " exported");
     } catch(error){
-      toast("That document could not be written as " + label + ".");
+      toast(error && error.message ? error.message : "That document could not be written as " + label + ".");
     }
   }
 

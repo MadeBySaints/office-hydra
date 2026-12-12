@@ -100,6 +100,7 @@
       el.style.textAlign = box.align || "left";
       el.style.fontWeight = box.bold ? "700" : "";
       el.style.fontStyle = box.italic ? "italic" : "";
+      if(box.rotate){ el.style.transform = "rotate(" + box.rotate + "deg)"; el.style.transformOrigin = "0 0"; }
       if(box.font) el.style.fontFamily = '"' + String(box.font).replace(/["<>]/g, "") + '", system-ui, sans-serif';
       el.innerHTML = box.html || "";
       texts.appendChild(el);

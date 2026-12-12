@@ -22,7 +22,7 @@ test("both Windows targets build the one Quartet Office app", () => {
 
 test("the shared manifest keeps the presenter and both smoke probes", () => {
   ["index.html", "presenter.html", "desktop/main.js", "desktop/preload.js",
-    "desktop/asset-path.js", "desktop/smoke-sheets.js", "desktop/smoke-slides.js",
+    "desktop/asset-path.js", "desktop/smoke-sheets.js", "desktop/smoke-slides.js", "desktop/smoke-compat.js",
     "package.json"].forEach(file => {
     assert.ok(FILES.indexOf(file) !== -1, file + " must be packaged");
   });

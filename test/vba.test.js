@@ -151,6 +151,18 @@ test("a stored project round-trips through the renderer shape", () => {
   assert.equal(Vba.clean(null), null);
 });
 
+test("projects larger than the old 2 MiB limit survive storage and OOXML attachment", () => {
+  const bytes = projectBytes(3 * 1024 * 1024 + 17);
+  const project = Vba.extract({ "xl/vbaProject.bin": bytes }).project;
+  assert.ok(project);
+  const restored = Vba.clean(JSON.parse(JSON.stringify(project)));
+  assert.deepEqual(Buffer.from(Vba.decode(restored.data)), Buffer.from(bytes));
+  const files = fixtureFiles("sample.xlsx");
+  const result = Vba.attach(files, "sheet", restored);
+  assert.equal(result.attached, true);
+  assert.deepEqual(Buffer.from(unzip(Zip.build(result.files))["xl/vbaProject.bin"]), Buffer.from(bytes));
+});
+
 test("attach writes the macro type, the relationship and the exact bytes", () => {
   const bytes = projectBytes(1234);
   const project = { name: "vbaProject.bin", data: Vba.encode(bytes) };

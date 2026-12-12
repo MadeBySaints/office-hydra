@@ -59,7 +59,14 @@ function node(tag){
     addEventListener(type, listener){ (el.listeners[type] || (el.listeners[type] = [])).push(listener); },
     removeEventListener(){}, setAttribute(){},
     removeAttribute(){}, focus(){}, scrollIntoView(){}, click(){}, reset(){},
-    querySelector(){ return node("span"); },
+    querySelector(selector){
+      const column = /^colgroup col\[data-col="(\d+)"\]$/.exec(selector);
+      if(column){
+        const group = el.children.find(child => child.tagName === "COLGROUP");
+        return group && group.children.find(child => String(child.dataset.col) === column[1]);
+      }
+      return node("span");
+    },
     querySelectorAll(){ return []; },
     closest(){ return null; },
     getBoundingClientRect(){
@@ -94,12 +101,13 @@ test("a workbook keeps formulas and charts through an XLSX round trip", async t 
     return node();
   };
 
+  const documentListeners = {};
   global.document = {
     getElementById: id => ids["#" + id] || (ids["#" + id] = node()),
     querySelector: selector => selector === ".sheet-wrap" ? wrap : null,
     querySelectorAll: () => [],
     createElement: tag => node(tag),
-    addEventListener(){},
+    addEventListener(type, listener){ (documentListeners[type] || (documentListeners[type] = [])).push(listener); },
     body: node("body")
   };
   const frames = [];
@@ -235,6 +243,80 @@ test("a workbook keeps formulas and charts through an XLSX round trip", async t 
   assert.ok(tbody, "the grid body exists");
   assert.ok(tbody.children.length <= 92, "only the row window is in the DOM, got " +
     tbody.children.length + " rows");
+
+  await t.test("a full-size sparse sheet keeps a bounded two-dimensional DOM and XLSX", () => {
+    const far = App.files.create("sheet", "Far corner", {
+      active: 0, rows: 1048576, cols: 16384,
+      tabs: [{ name: "Far", cells: { XFD1048576: "Far corner" }, style: {}, charts: [],
+        rules: [], validations: [], merges: [], widths: {}, heights: {} }]
+    });
+    App.apps.sheets.open(far.id);
+    assert.deepEqual(App.apps.sheets.dims(), { rows: 1048576, cols: 16384 });
+    const group = table.children.find(child => child.tagName === "COLGROUP");
+    assert.ok(group.children.length <= 64, "only a column window and spacers are in the DOM");
+    const bytes = App.apps.sheets.xlsxBuild();
+    assert.ok(bytes.length < 10000, "far-corner blanks are not materialized");
+    const parts = unzipParts(bytes);
+    assert.match(parts["xl/worksheets/sheet1.xml"], /<c r="XFD1048576"/);
+    App.apps.sheets.importEntries(parts, "Far.xlsx");
+    assert.equal(calls.created.at(-1).data.tabs[0].cells.XFD1048576, "Far corner");
+    assert.equal(calls.created.at(-1).data.rows, 1048576);
+    assert.equal(calls.created.at(-1).data.cols, 16384);
+  });
+
+  await t.test("virtual columns resize the logical column even outside the painted window", () => {
+    wrap.scrollLeft = 1000000;
+    wrap.listeners.scroll.forEach(listener => listener());
+    const group = table.children.find(child => child.tagName === "COLGROUP");
+    const column = Number(group.children.filter(child => Number(child.dataset.col) > 256)[10].dataset.col);
+    const header = node("th");
+    header.dataset.col = column;
+    table.listeners.mousedown.forEach(listener => listener({
+      target: { closest: selector => selector === "thead th[data-col]" ? header : null },
+      clientX: 100, preventDefault(){}, stopImmediatePropagation(){}
+    }));
+    documentListeners.mousemove.forEach(listener => listener({ clientX: 140 }));
+    assert.equal(group.children.find(child => Number(child.dataset.col) === column).style.width, "140px");
+    documentListeners.mouseup.forEach(listener => listener({}));
+  });
+
+  await t.test("blank styled far cells and custom empty row heights survive XLSX", () => {
+    const styled = App.files.create("sheet", "Styled blanks", {
+      active: 0, rows: 1048576, cols: 16384,
+      tabs: [{ name: "Styles", cells: {}, style: { XFD1048576: { b: 1, f: "pct" }, B2: { bg: "#ff0000" } }, charts: [],
+        rules: [], validations: [], merges: [], widths: { 16383: 140 }, heights: { 8: 24 } }]
+    });
+    App.apps.sheets.open(styled.id);
+    const parts = unzipParts(App.apps.sheets.xlsxBuild());
+    assert.match(parts["xl/worksheets/sheet1.xml"], /<c r="XFD1048576" s="\d+"\/>/);
+    App.apps.sheets.importEntries(parts, "Styles.xlsx");
+    const imported = calls.created.at(-1).data;
+    assert.deepEqual(imported.tabs[0].cells, {});
+    assert.deepEqual(imported.tabs[0].style.XFD1048576, { b: 1, f: "pct" });
+    assert.deepEqual(imported.tabs[0].style.B2, { bg: "#ff0000" });
+    assert.equal(imported.tabs[0].heights[8], 24);
+    assert.equal(imported.tabs[0].widths[16383], 140);
+    assert.equal(imported.rows, 1048576);
+    assert.equal(imported.cols, 16384);
+  });
+
+  await t.test("doughnut and scatter chart types survive a workbook round trip", () => {
+    const meta = App.files.create("sheet", "More charts", {
+      active: 0, rows: 40, cols: 8,
+      tabs: [{ name: "XY", cells: { A1: "X", B1: "Y", A2: "0", A3: "1", A4: "10", B2: "2", B3: "3", B4: "4" },
+        style: {}, charts: [{ id: "scatter", type: "scatter", range: "A1:B4", title: "XY" },
+          { id: "ring", type: "doughnut", range: "A1:B4", title: "Parts" }],
+        rules: [], validations: [], merges: [], widths: {}, heights: {} }]
+    });
+    App.apps.sheets.open(meta.id);
+    const bytes = App.apps.sheets.xlsxBuild();
+    if(process.env.QUARTET_MORE_CHARTS_OUT) fs.writeFileSync(path.resolve(process.env.QUARTET_MORE_CHARTS_OUT), bytes);
+    const parts = unzipParts(bytes);
+    assert.match(parts["xl/charts/chart1.xml"], /<c:scatterChart>/);
+    assert.match(parts["xl/charts/chart2.xml"], /<c:doughnutChart>/);
+    App.apps.sheets.importEntries(parts, "More.xlsx");
+    assert.deepEqual(calls.created.at(-1).data.tabs[0].charts.map(chart => chart.type), ["scatter", "doughnut"]);
+  });
 
   layout.wrap = wrap;
   wrap.getBoundingClientRect = () => ({ top: 0, bottom: 320, height: 320 });

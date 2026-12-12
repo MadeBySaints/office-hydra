@@ -6,7 +6,7 @@
 
   /* The grid cap. XLSX import, the grid and formula references all share it,
      so a reference just outside the grid is #REF! rather than silently read. */
-  const MAX_ROWS = 10000, MAX_COLS = 256;
+  const MAX_ROWS = 1048576, MAX_COLS = 16384;
   let workbook = null;
 
   /* Excel's error values are strings, so they survive arithmetic substitution
@@ -74,8 +74,8 @@
     MOD: function(a, b){ return Number(b) ? Number(a) % Number(b) : 0; },
     INT: function(x){ return Math.floor(Number(x)); },
     SIGN: function(x){ return Math.sign(Number(x)); },
-    ROUNDUP: function(x, n){ const p = Math.pow(10, Number(n) || 0); return Math.ceil(Number(x) * p) / p; },
-    ROUNDDOWN: function(x, n){ const p = Math.pow(10, Number(n) || 0); return Math.floor(Number(x) * p) / p; },
+    ROUNDUP: function(x, n){ const p = Math.pow(10, Number(n) || 0); return Math.sign(Number(x)) * Math.ceil(Math.abs(Number(x)) * p) / p; },
+    ROUNDDOWN: function(x, n){ const p = Math.pow(10, Number(n) || 0); return Math.sign(Number(x)) * Math.floor(Math.abs(Number(x)) * p) / p; },
     LEN: function(s){ return String(s == null ? "" : s).length; },
     LEFT: function(s, n){ return String(s == null ? "" : s).slice(0, Number(n) || 1); },
     RIGHT: function(s, n){ return String(s == null ? "" : s).slice(-(Number(n) || 1)); },
@@ -85,6 +85,21 @@
     TRIM: function(s){ return String(s == null ? "" : s).trim(); },
     CONCAT: function(){ return Array.prototype.join.call(arguments, ""); },
     CONCATENATE: function(){ return Array.prototype.join.call(arguments, ""); },
+    CEILING: function(x, step){ const n = Number(step), v = Number(x); if(v > 0 && n < 0) return NaN; if(!n) return 0; return (n < 0 ? Math.floor(v / -n) : Math.ceil(v / n)) * Math.abs(n); },
+    FLOOR: function(x, step){ const n = Number(step), v = Number(x); if(v > 0 && n < 0) return NaN; if(!n) return 0; return (n < 0 ? Math.ceil(v / -n) : Math.floor(v / n)) * Math.abs(n); },
+    MROUND: function(x, step){ const n = Number(step), v = Number(x); if(n * v < 0) return NaN; return n ? Math.sign(v) * Math.round(Math.abs(v / n)) * Math.abs(n) : 0; },
+    LOG: function(x, base){ return Math.log(Number(x)) / Math.log(base == null ? 10 : Number(base)); },
+    LOG10: function(x){ return Math.log10(Number(x)); },
+    LN: function(x){ return Math.log(Number(x)); },
+    EXP: function(x){ return Math.exp(Number(x)); },
+    SIN: function(x){ return Math.sin(Number(x)); },
+    COS: function(x){ return Math.cos(Number(x)); },
+    TAN: function(x){ return Math.tan(Number(x)); },
+    RADIANS: function(x){ return Number(x) * Math.PI / 180; },
+    DEGREES: function(x){ return Number(x) * 180 / Math.PI; },
+    AND: function(){ return Array.prototype.every.call(arguments, Boolean); },
+    OR: function(){ return Array.prototype.some.call(arguments, Boolean); },
+    NOT: function(x){ return !x; },
     VALUE: function(s){ const n = parseFloat(String(s == null ? "" : s).replace(/[$,%\s]/g, "")); return isNaN(n) ? 0 : n; }
   };
 
@@ -99,7 +114,7 @@
   /* A reference may name another sheet ($ is ignored): A1, $A$1, Sheet2!B4,
      'Q4 plan'!C2. Sheet names with spaces need quotes in the cell text. */
   function refParts(text){
-    const m = /^(?:(?:'([^']+)'|([A-Z0-9_ .-]+))!)?\$?([A-Z]{1,3})\$?(\d{1,5})$/
+    const m = /^(?:(?:'([^']+)'|([A-Z0-9_ .-]+))!)?\$?([A-Z]{1,3})\$?(\d{1,7})$/
       .exec(String(text == null ? "" : text).trim().toUpperCase());
     if(!m) return null;
     const c = colIndex(m[3]);
@@ -128,11 +143,36 @@
     return { tab: resolveTab(p.sheet, fallback), ref: refOf(p.r, p.c), r: p.r, c: p.c };
   }
 
-  function rangeCells(text, fallback){
+  function rangeBounds(text, fallback){
     const halves = String(text || "").split(":");
+    if(halves.length > 2) return null;
     const a = cellRefIn(halves[0], fallback);
     const b = cellRefIn(halves[1] || halves[0], a ? a.tab : fallback);
     if(!a || !b || !a.tab || !b.tab || a.tab !== b.tab) return null;
+    return { tab: a.tab, r1: Math.min(a.r, b.r), r2: Math.max(a.r, b.r),
+      c1: Math.min(a.c, b.c), c2: Math.max(a.c, b.c) };
+  }
+
+  function sparseRangeCells(text, fallback){
+    const box = rangeBounds(text, fallback);
+    if(!box) return null;
+    const out = [];
+    Object.keys(box.tab.cells || {}).forEach(ref => {
+      const p = refParts(ref);
+      if(p && p.r >= box.r1 && p.r <= box.r2 && p.c >= box.c1 && p.c <= box.c2){
+        out.push({ tab: box.tab, ref: refOf(p.r, p.c) });
+      }
+    });
+    return out;
+  }
+
+  function rangeCells(text, fallback){
+    const halves = String(text || "").split(":");
+    if(halves.length > 2) return null;
+    const a = cellRefIn(halves[0], fallback);
+    const b = cellRefIn(halves[1] || halves[0], a ? a.tab : fallback);
+    if(!a || !b || !a.tab || !b.tab || a.tab !== b.tab) return null;
+    if((Math.abs(a.r - b.r) + 1) * (Math.abs(a.c - b.c) + 1) > 250000) return null;
     const out = [];
     for(let r = Math.min(a.r, b.r); r <= Math.max(a.r, b.r); r++){
       for(let c = Math.min(a.c, b.c); c <= Math.max(a.c, b.c); c++) out.push({ tab: a.tab, ref: refOf(r, c) });
@@ -145,6 +185,7 @@
     let error = null;
     let filled = 0;
     items.forEach(item => {
+      if(Object.prototype.hasOwnProperty.call(item, "literal")){ numbers.push(item.literal); filled++; return; }
       const text = rawIn(item.tab, item.ref);
       if(text !== "") filled++;
       if(text === "") return;
@@ -160,8 +201,8 @@
     if(fn === "SUM") return numbers.reduce((s, v) => s + v, 0);
     if(fn === "PRODUCT") return numbers.reduce((p, v) => p * v, 1);
     if(fn === "AVERAGE") return numbers.reduce((s, v) => s + v, 0) / numbers.length;
-    if(fn === "MIN") return Math.min.apply(null, numbers);
-    if(fn === "MAX") return Math.max.apply(null, numbers);
+    if(fn === "MIN") return numbers.reduce((a, b) => Math.min(a, b), Infinity);
+    if(fn === "MAX") return numbers.reduce((a, b) => Math.max(a, b), -Infinity);
     if(fn === "MEDIAN"){
       const s = numbers.slice().sort((a, b) => a - b);
       const mid = Math.floor(s.length / 2);
@@ -239,7 +280,7 @@
     expr = expr.replace(/\b(SUMIF|AVERAGEIF|COUNTIF)\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*(?:,\s*([^,()]+?)\s*)?\)/g,
       (m, fn, rangeText, critText, sumText) => {
         const range = rangeCells(rangeText, target);
-        if(!range){ bad = bad || ERR.REF; return "(0)"; }
+        if(!range){ bad = bad || (rangeBounds(rangeText, target) ? ERR.NUM : ERR.REF); return "(0)"; }
         const test = criterion(critText);
         const sums = sumText ? rangeCells(sumText, target) : null;
         if(sumText && !sums){ bad = bad || ERR.REF; return "(0)"; }
@@ -276,14 +317,19 @@
       (m, fn, args) => {
         const parts = args.split(",").map(s => s.trim()).filter(Boolean);
         const items = [];
+        let validRange = false;
         parts.forEach(part => {
-          const range = part.indexOf(":") !== -1 ? rangeCells(part, target) : null;
-          if(range) items.push.apply(items, range);
+          const range = part.indexOf(":") !== -1 ? sparseRangeCells(part, target) : null;
+          if(range){ validRange = true; range.forEach(item => items.push(item)); }
           else {
             const one = cellRefIn(part, target);
-            if(one) items.push(one);
+            if(one && one.tab) items.push(one);
+            else if(part !== "" && isFinite(Number(part))) items.push({ literal: Number(part) });
+            else bad = bad || (one || /[:!]/.test(part) || /^\$?[A-Z]{1,3}\$?\d+$/.test(part) ? ERR.REF : ERR.NAME);
           }
         });
+        if(bad) return "(0)";
+        if(!items.length && validRange) return "(0)";
         if(!items.length){
           /* SUM(1,2) is arithmetic; SUM(TOTAL) with no such name is #NAME?. */
           const nums = parts.map(part => Number(part));
@@ -305,7 +351,7 @@
         return "(" + result + ")";
       });
 
-    expr = expr.replace(/((?:'[^']+'|[A-Z0-9_ .-]+)?!)?\$?([A-Z]{1,3})\$?(\d{1,5})/g,
+    expr = expr.replace(/((?:'[^']+'|[A-Z0-9_ .-]+)?!)?\$?([A-Z]{1,3})\$?(\d{1,7})(?![A-Z0-9_(])/g,
       (m, sheet, col, row) => {
         const rp = refParts((sheet || "") + col + row);
         if(!rp){ bad = bad || ERR.REF; return "0"; }
@@ -365,7 +411,7 @@
        name. Neither may have its A1-looking words shifted. */
     const parts = String(text || "").split(/('[^']*'|"(?:[^"]|"")*")/);
     for(let i = 0; i < parts.length; i += 2){
-      parts[i] = parts[i].replace(/(^|[^A-Za-z0-9_.])(\$?)([A-Za-z]{1,3})(\$?)(\d{1,5})(?![\w(])/g,
+      parts[i] = parts[i].replace(/(^|[^A-Za-z0-9_.])(\$?)([A-Za-z]{1,3})(\$?)(\d{1,7})(?![\w(])/g,
         (all, lead, colPin, letters, rowPin, digits) => {
           let c = colIndex(letters.toUpperCase());
           let r = parseInt(digits, 10) - 1;

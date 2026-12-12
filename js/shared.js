@@ -8,6 +8,8 @@ window.App = (function(){
   /* One window holds every program behind the rail's tab strip, so switching
      tabs never opens another window. */
   const DESKTOP = !!(window.desktop && window.desktop.isDesktop);
+  // Electron 45 supports more storage; retain headroom below its engine quota.
+  const STORAGE_BUDGET = (DESKTOP ? 64 : 5) * 1024 * 1024;
   const APP_LABELS = { docs: "Docs", sheets: "Sheets", slides: "Slides", photos: "Photos", connect: "Connectors" };
 
   /* ------------------------------------------------------------ storage */
@@ -38,7 +40,14 @@ window.App = (function(){
     },
     set(k, v){
       try {
-        localStorage.setItem(KEY(k), JSON.stringify(v));
+        const key = KEY(k);
+        const text = JSON.stringify(v);
+        const previous = localStorage.getItem(key);
+        const replaced = previous == null ? 0 : (key.length + previous.length) * 2;
+        if(storageBytes() - replaced + (key.length + text.length) * 2 > STORAGE_BUDGET){
+          throw new Error("Storage budget exceeded");
+        }
+        localStorage.setItem(key, text);
         warnedFull = false;   /* a later fill deserves its own warning */
         return true;
       }
@@ -263,8 +272,11 @@ window.App = (function(){
         updatedAt: now
       };
       const payload = Object.assign({}, data || {}, { name: meta.name });
-      writeIndex(readIndex().concat([meta]));
-      store.set(fileKey(meta.id), payload);
+      if(!store.set(fileKey(meta.id), payload)) throw new Error("Storage is full. The new file was not saved.");
+      if(!writeIndex(readIndex().concat([meta]))){
+        store.del(fileKey(meta.id));
+        throw new Error("Storage is full. The new file was not saved.");
+      }
       history.push("files", {
         label: "New " + KINDS[kind].label.toLowerCase(),
         undo(){ rawDrop(meta.id); },
@@ -872,7 +884,6 @@ window.App = (function(){
      store owns), so its total is the real sum, not an estimate from the file
      index. It refreshes while the pane is open, so freeing space elsewhere is
      reflected without a reload. */
-  const STORAGE_BUDGET = 5 * 1024 * 1024;
   let storageWatch = null;
 
   function stopStorageWatch(){
@@ -905,7 +916,7 @@ window.App = (function(){
     const text = $("#bs-storage-text");
     if(!text) return;
     const data = storageData();
-    text.textContent = fmtBytes(data.used) + " of 5 MB used (" + data.pct + "%)";
+    text.textContent = fmtBytes(data.used) + " of " + (STORAGE_BUDGET / 1048576) + " MB used (" + data.pct + "%)";
     const fill = $("#bs-storage-fill");
     if(fill) fill.style.width = data.pct + "%";
     const track = $("#bs-storage-track");
@@ -1129,7 +1140,7 @@ window.App = (function(){
     const info = document.createElement("p");
     info.className = "bs-empty";
     info.textContent = Files.all().length + " file(s) in this profile, about " +
-      (storageBytes() / 1048576).toFixed(1) + " MB of the roughly 5 MB it holds.";
+      (storageBytes() / 1048576).toFixed(1) + " MB of the " + (STORAGE_BUDGET / 1048576) + " MB storage budget.";
     bsList.appendChild(info);
     bsList.appendChild(bsButton("Download every file as one JSON", true, () => backstageAction("backup-btn")));
     const auto = document.createElement("div");
@@ -1422,7 +1433,7 @@ window.App = (function(){
     }).catch(() => null);
   }
 
-  /* Rough localStorage usage — enough to warn before the ~5 MB quota bites. */
+  /* Count the same UTF-16 keys and values that consume the storage budget. */
   function storageBytes(){
     let bytes = 0;
     try {
@@ -1638,6 +1649,8 @@ window.App = (function(){
     version: "3.1.0",
     backstage: { open: openBackstage, close: closeBackstage },
     ribbonTab,
-    desktop: DESKTOP
+    desktop: DESKTOP,
+    storageBudget: STORAGE_BUDGET,
+    storageUsage: storageBytes
   };
 })();

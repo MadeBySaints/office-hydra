@@ -8,6 +8,7 @@ workbooks, decks and photo projects stay on the machine unless you explicitly
 export or share them.
 
 [Build from source](BUILDING.md) ·
+[Format support and limits](docs/COMPATIBILITY.md) ·
 [Report a bug](https://github.com/MadeBySaints/quartet-office/issues/new/choose) ·
 [MIT licensed](LICENSE)
 
@@ -38,7 +39,7 @@ Write long-form documents with headings, lists, tables, images and links. Find
 and replace across the open document or every document; insert images with an
 automatic size budget; export to Word (`.docx`), Markdown, HTML, plain text or
 PDF; import Word documents with headings, runs, lists, tables and pictures,
-plus RTF, Markdown, EPUB and OpenDocument, and export to genuine `.doc`,
+plus AbiWord, RTF, Markdown, EPUB and OpenDocument, and export to genuine `.doc`,
 `.odt`/`.fodt`, `.rtf` or `.epub` instead of only the native `.docx`.
 
 ### Sheets
@@ -47,17 +48,19 @@ Build workbooks with formulas, named ranges, cross-sheet references, formats,
 borders, merged cells, frozen rows, conditional formatting and list/number
 validation. Import styled `.xlsx`, `.xls`, `.ods` or `.csv` files and export
 workbooks with styles, merges, rules, validation, formulas and real charts to
-`.xlsx`, `.xls`, `.ods` or `.fods`. The grid holds 10,000 × 256 cells and paints
-a 90-row window. PDF and CSV export are included.
+`.xlsx`, `.xls`, `.ods` or `.fods`. The grid supports Excel reference bounds (1,048,576 × 16,384) with
+row/column windows and sparse export. Filled data and dense operations have
+explicit resource budgets. PDF and CSV export are included.
 
 ### Slides
 
 Create decks with a deck master, per-layout overrides, rich text, images, tables,
 element builds and transitions. Present in a separate presenter window with
 speaker notes, next-slide preview and a timer. Export to PowerPoint (`.pptx`),
-OpenDocument (`.odp`/`.fodp`), PDF or HTML; import PowerPoint and ODP decks
+legacy PowerPoint (`.ppt`/`.pps`), OpenDocument (`.odp`/`.fodp`), PDF or HTML; import PowerPoint and ODP decks
 with themes, layouts and grouped pictures from the home screen, or open a PDF
-or image set there.
+or image set there. PDF text rotation and inert form values remain editable;
+Visio drawings import common vector geometry and text.
 
 ### Photos
 

@@ -11,13 +11,18 @@
   const Crypt = (root && root.App && root.App.pdfCrypt) ||
     (typeof require === "function" ? require("./pdfcrypt.js") : null);
 
-  const MAX_PAGES = 20;
-  const MAX_RUNS = 6000;
-  const MAX_PATHS = 1200;
+  const MAX_PAGES = 1000;
+  const MAX_RUNS = 50000;
+  const MAX_PATHS = 20000;
+  const MAX_BOXES = 20000;
   const MAX_TEXT = 40000;
-  /* Slides live in the same ~5 MB localStorage file store as Docs, so a
-     picture-heavy PDF must not import more than it can save. */
-  const MAX_MEDIA = 3 * 1024 * 1024;
+  const MAX_MEDIA = 24 * 1024 * 1024;
+
+  function limitError(message, code){
+    const error = new Error(message);
+    error.code = code || "PDF_LIMIT";
+    return error;
+  }
 
   /* ------------------------------------------------------------ bytes */
 
@@ -1166,14 +1171,17 @@
         width += font.widthOf(glyph.code) / 1000 * state.fontSize + state.charSpace;
         if(glyph.code === 32) width += state.wordSpace;
       }
+      width *= state.hscale;
       const matrix = multiply(multiply([1, 0, 0, 1, 0, state.rise], state.tm), state.ctm);
       const point = apply(matrix, 0, 0);
       const scale = Math.hypot(matrix[2], matrix[3]) || 1;
       if(content.trim()){
+        if(out.runs.length >= MAX_RUNS) throw limitError("That PDF page contains too many text runs to import.");
         out.runs.push({
           text: content, x: point[0], y: point[1],
-          size: Math.abs(state.fontSize * scale), width: Math.abs(width * scale),
+          size: Math.abs(state.fontSize * scale), width: Math.abs(width * (Math.hypot(matrix[0], matrix[1]) || 1)),
           color: state.fill, bold: !!font.bold, italic: !!font.italic, font: font.name || "",
+          angle: Math.atan2(matrix[1], matrix[0]),
           clips: (state.clips || []).slice()
         });
       }
@@ -1452,6 +1460,7 @@
 
   function paintPath(out, state, op){
     if(!state.path.length) return;
+    if(out.paths.length >= MAX_PATHS) throw limitError("That PDF page contains too many vector paths to import.");
     const fill = op !== "S" && op !== "s";
     const stroke = op === "S" || op === "s" || op === "B" || op === "B*" || op === "b" || op === "b*";
     const d = state.path.map(part => {
@@ -1511,7 +1520,9 @@
   }
 
   function lineOf(runs, space){
-    runs = (runs || []).filter(run => insideClips(run.clips, run.x, run.y + run.size * 0.35));
+    runs = (runs || []).filter(run => insideClips(run.clips,
+      run.x - Math.sin(run.angle || 0) * run.size * 0.35,
+      run.y + Math.cos(run.angle || 0) * run.size * 0.35));
     if(!runs.length) return null;
     const sorted = runs.slice().sort((a, b) => a.x - b.x);
     let text = "";
@@ -1540,15 +1551,17 @@
       color: colour, bold, italic, font,
       runs: sorted.map(run => ({
         text: run.text, x: run.x, y: run.y, width: run.width, size: run.size,
-        color: run.color, bold: !!run.bold, italic: !!run.italic, font: run.font || ""
+        color: run.color, bold: !!run.bold, italic: !!run.italic, font: run.font || "", angle: run.angle || 0
       }))
     };
   }
 
   function buildLines(runs, space){
     const lines = [];
+    const rotated = [];
     runs.sort((a, b) => b.y - a.y || a.x - b.x);
     for(const run of runs){
+      if(Math.abs(run.angle || 0) > 0.001){ rotated.push(run); continue; }
       let line = null;
       for(const candidate of lines){
         if(Math.abs(candidate.base - run.y) <= Math.max(2, Math.min(candidate.size, run.size) * 0.35)){
@@ -1564,7 +1577,8 @@
         lines.push({ base: run.y, size: run.size, runs: [run] });
       }
     }
-    return lines.map(line => lineOf(line.runs, space)).filter(line => line && line.text)
+    return lines.map(line => lineOf(line.runs, space)).concat(rotated.map(run => lineOf([run], space)))
+      .filter(line => line && line.text)
       .sort((a, b) => a.y - b.y || a.x - b.x);
   }
 
@@ -1612,17 +1626,40 @@
   async function fieldOf(doc, annot){
     let node = annot;
     let name = "", value = "", type = "";
+    let flags = null, choices = null, maxLength = null;
     for(let depth = 0; node && depth < 8; depth++){
       if(!name && node.T != null) name = pdfString(await doc.resolve(node.T));
       if(!type && node.FT && node.FT.name) type = node.FT.name;
       if(value === "" && node.V != null) value = pdfString(await doc.resolve(node.V));
+      if(flags == null && node.Ff != null) flags = Number(await doc.resolve(node.Ff)) || 0;
+      if(choices == null && node.Opt != null) choices = await doc.resolve(node.Opt);
+      if(maxLength == null && node.MaxLen != null) maxLength = Number(await doc.resolve(node.MaxLen)) || 0;
       node = node.Parent ? await doc.resolve(node.Parent) : null;
     }
-    if(type === "Btn"){
-      if(value === "Off") value = "";
-      else if(value) value = "\u2612";
+    flags = flags || 0;
+    let onValue = "Yes";
+    try {
+      const appearance = await doc.resolve(annot.AP);
+      const normal = appearance && await doc.resolve(appearance.N);
+      if(normal && !normal.stream){
+        const names = Object.keys(normal).filter(key => key !== "Off");
+        if(names.length) onValue = names[0];
+      }
+    } catch(e){}
+    const options = [];
+    for(const choice of (Array.isArray(choices) ? choices.slice(0, 1000) : [])){
+      const item = await doc.resolve(choice);
+      if(Array.isArray(item)) options.push({ value: pdfString(await doc.resolve(item[0])), label: pdfString(await doc.resolve(item[1])) });
+      else options.push({ value: pdfString(item), label: pdfString(item) });
     }
-    return { name: name.slice(0, 120), value: value.slice(0, 500), type };
+    const checked = type === "Btn" && (value === onValue || (!(flags & 32768) && !!value && value !== "Off"));
+    const control = type === "Btn" ? (flags & 65536 ? "button" : flags & 32768 ? "radio" : "checkbox")
+      : type === "Ch" ? "choice" : "text";
+    return {
+      name: name.slice(0, 120), value: value.slice(0, 32768), type, control,
+      checked, onValue, options, readOnly: !!(flags & 1), required: !!(flags & 2),
+      multiline: !!(flags & 4096), maxLength: Math.max(0, Math.min(32768, maxLength || 0))
+    };
   }
 
   async function readAnnotations(doc, page, space){
@@ -1643,9 +1680,9 @@
         forms++;
         let field = { name: "", value: "", type: "" };
         try { field = await fieldOf(doc, d); } catch(e){}
-        const text = field.value || field.name;
+        const text = field.type === "Btn" ? (field.checked ? "\u2612" : "\u2610") : field.value || field.name;
         if(text && box){
-          out.push({ kind: "form", text: text, name: field.name, box });
+          out.push({ kind: "form", text: text, name: field.name, box, form: field });
         } else dropped++;
         continue;
       }
@@ -1708,18 +1745,24 @@
   function pageBoxes(lines, space, map, annotations){
     const out = [];
     lines.forEach((line, index) => {
-      if(!line.text || out.length >= 320) return;
+      if(!line.text) return;
       const segments = lineSegments(line);
       segments.forEach((segment, part) => {
-        if(out.length >= 320) return;
+        if(out.length >= MAX_BOXES) throw limitError("That PDF page contains too many editable text boxes.");
         const first = segment.runs[0] || {};
         const start = percentOf(space, space.map(segment.x1, first.y || 0));
-        const end = percentOf(space, space.map(segment.x2, first.y || 0));
+        const angle = first.angle || 0;
+        const length = segment.x2 - segment.x1;
+        const endpoint = space.map(segment.x1 + Math.cos(angle) * length,
+          (first.y || 0) + Math.sin(angle) * length);
+        const startpoint = space.map(segment.x1, first.y || 0);
+        const rotation = Math.atan2(-(endpoint[1] - startpoint[1]), endpoint[0] - startpoint[0]);
         const pageSize = segment.size / space.height * 100;
         const size = pageSize * map.h / 100;
-        const x = map.x + start.x * map.w / 100;
-        const span = Math.max(1, (end.x - start.x) * map.w / 100 + 0.5);
-        const y = map.y + (start.y - pageSize * 0.82) * map.h / 100;
+        const ascent = size * 0.82;
+        const x = map.x + start.x * map.w / 100 + Math.sin(rotation) * ascent * 9 / 16;
+        const span = Math.max(1, length / space.width * map.w + 0.5);
+        const y = map.y + start.y * map.h / 100 - Math.cos(rotation) * ascent;
         const h = Math.max(1.4, size * 1.3);
         const text = segment.text.replace(/\s+/g, " ").trim();
         if(!text) return;
@@ -1730,12 +1773,13 @@
           html: esc(text), text: text, size: Math.round(size * 100) / 100,
           color: first.color || line.color || "#000000", align: "left",
           bold: segment.runs.some(run => run.bold), italic: segment.runs.some(run => run.italic),
-          font: String(first.font || line.font || "").slice(0, 40), kind: "text"
+          font: String(first.font || line.font || "").slice(0, 40), kind: "text",
+          rotate: Math.round(rotation * 180 / Math.PI * 1000) / 1000
         });
       });
     });
     (annotations || []).forEach((item, index) => {
-      if(out.length >= 380) return;
+      if(out.length >= MAX_BOXES) throw limitError("That PDF page contains too many editable text boxes.");
       const box = item.box;
       if(!box) return;
       const x = map.x + box.x * map.w / 100;
@@ -1752,7 +1796,7 @@
           : esc(item.text),
         text: item.text, size: 1.5, color: item.kind === "note" ? "#6b4f00" : "#1a1a1a",
         align: "left", bold: false, italic: item.kind === "note", font: "",
-        kind: item.kind, href: item.href || ""
+        kind: item.kind, href: item.href || "", form: item.form || null
       });
     });
     return out;
@@ -1843,9 +1887,13 @@
     if(!rootDict) throw new Error("That file is not a readable PDF.");
     const pagesRef = rootDict.Pages;
     const out = [];
+    const visited = new Set();
     async function walk(ref, inherited, depth){
-      if(depth > 40 || out.length >= MAX_PAGES + 40) return;
+      if(depth > 100) throw limitError("The PDF page tree is nested too deeply.");
+      if(out.length >= 10000) throw limitError("That PDF has too many pages to inspect.");
       const obj = await doc.resolve(ref);
+      if(!obj || visited.has(obj)) return;
+      visited.add(obj);
       const d = obj && obj.dict ? obj.dict : obj;
       if(!d) return;
       const resources = d.Resources ? await doc.resolve(d.Resources) : inherited.resources;
@@ -1869,9 +1917,10 @@
       const data = await contentBytes(doc, page);
       await parseContent(doc, page.resources, data, space, out, initialState(), 0);
     } catch(e){
+      if(e && e.code === "PDF_LIMIT") throw e;
       /* One broken page must not lose the rest of the document. */
     }
-    const lines = buildLines(out.runs.slice(0, MAX_RUNS), space);
+    const lines = buildLines(out.runs, space);
     const images = [];
     let bytes = 0;
     for(const item of out.images){
@@ -1952,7 +2001,7 @@
         title: title.slice(0, 500),
         body: body.slice(0, MAX_TEXT),
         titleHtml: "", bodyHtml: "", notes: "",
-        img: "", images: images.slice(0, 40), texts: page.texts || [],
+        img: "", images: images, texts: page.texts || [],
         layout: body ? "content" : title ? "title" : "blank",
         tables: [], builds: {}
       };
@@ -1975,13 +2024,33 @@
     await doc.load();
     const pages = await pageList(doc);
     if(!pages.length) throw new Error("That PDF has no pages Quartet can read.");
+    const first = Math.max(1, Math.min(pages.length, Math.floor(Number(options && options.startPage)) || 1));
+    const last = Math.max(first, Math.min(pages.length, Math.floor(Number(options && options.endPage)) || pages.length));
+    if(last - first + 1 > MAX_PAGES){
+      const error = limitError("Choose up to " + MAX_PAGES + " PDF pages to import at once.", "PDF_PAGE_RANGE");
+      error.pageCount = pages.length;
+      throw error;
+    }
     const kept = [];
-    for(const page of pages.slice(0, MAX_PAGES)){
-      kept.push(await readPage(doc, page));
+    let size = 0;
+    const budget = Number(options && options.budgetBytes) || 32 * 1024 * 1024;
+    for(const page of pages.slice(first - 1, last)){
+      const parsed = await readPage(doc, page);
+      size += JSON.stringify(parsed).length * 2;
+      if(size > budget){
+        const error = limitError("These PDF pages exceed the import storage budget. Choose a smaller page range.", "PDF_PAGE_RANGE");
+        error.pageCount = pages.length;
+        error.suggestedEnd = Math.max(first, first + kept.length - 1);
+        throw error;
+      }
+      kept.push(parsed);
+      if(kept.length % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0));
     }
     return {
       pages: kept,
       pageCount: pages.length,
+      startPage: first,
+      endPage: last,
       textBlocks: kept.reduce((sum, page) => sum + page.lines.length, 0),
       pictures: kept.reduce((sum, page) => sum + page.images.length, 0),
       shapes: kept.reduce((sum, page) => sum + page.paths, 0),
@@ -2013,7 +2082,7 @@
       (bits.length ? " — " + bits.join(", ") : "") +
       (result.annotationDropped ? " · " + result.annotationDropped + " other annotation" +
         (result.annotationDropped === 1 ? "" : "s") + " skipped" : "") +
-      (result.pageCount > result.pages.length ? " (first " + result.pages.length + " of " + result.pageCount + ")" : ""));
+      (result.pageCount > result.pages.length ? " (pages " + result.startPage + "–" + result.endPage + " of " + result.pageCount + ")" : ""));
     return meta;
   }
 
@@ -2049,20 +2118,67 @@
 
   async function readWithPassword(bytes, name, first){
     let password = first == null ? null : String(first);
-    for(let attempt = 0; attempt < 3; attempt++){
+    let range = {};
+    let passwordAttempts = 0;
+    let rangeAttempts = 0;
+    const A = app();
+    const available = A && A.storageBudget
+      ? Math.max(65536, A.storageBudget - (A.storageUsage ? A.storageUsage() : 0))
+      : 32 * 1024 * 1024;
+    while(passwordAttempts < 3 && rangeAttempts < 4){
       try {
-        const result = await read(bytes, password == null ? undefined : { password });
+        const result = await read(bytes, Object.assign({ budgetBytes: available * 0.6 }, range,
+          password == null ? {} : { password }));
         return { result };
       } catch(error){
+        if(error && error.code === "PDF_PAGE_RANGE"){
+          const nextRange = await askPageRange(error.pageCount, error.suggestedEnd);
+          if(!nextRange) return { canceled: true };
+          range = nextRange;
+          rangeAttempts++;
+          continue;
+        }
         if(!error || error.code !== "PDF_PASSWORD") throw error;
         const next = await askPassword(name);
         if(next == null) return { canceled: true };
         password = next;
+        passwordAttempts++;
       }
+    }
+    if(rangeAttempts >= 4){
+      A.toast("Those pages exceed the import budget. Split the PDF into smaller ranges.");
+      return { canceled: true };
     }
     const error = new Error("That password did not open the PDF.");
     error.code = "PDF_PASSWORD";
     throw error;
+  }
+
+  function askPageRange(pageCount, suggestedEnd){
+    const A = app();
+    const field = document.createElement("div");
+    const note = document.createElement("p");
+    note.textContent = "Choose a smaller page range to fit the import budget.";
+    field.appendChild(note);
+    const inputs = [];
+    ["First page", "Last page"].forEach((title, index) => {
+      const label = document.createElement("label");
+      label.textContent = title;
+      const input = document.createElement("input");
+      input.type = "number"; input.min = "1"; input.max = String(pageCount);
+      input.value = String(index ? Math.min(pageCount, suggestedEnd || MAX_PAGES) : 1);
+      label.appendChild(input);
+      field.appendChild(label);
+      inputs.push(input);
+    });
+    return A.ui.modal({ title: "Import PDF pages", body: field, actions: [
+      { label: "Cancel" },
+      { label: "Import", primary: true, getValue: () => {
+        const startPage = Math.max(1, Math.min(pageCount, Math.floor(Number(inputs[0].value)) || 1));
+        const endPage = Math.max(startPage, Math.min(pageCount, Math.floor(Number(inputs[1].value)) || startPage));
+        return { startPage, endPage };
+      } }
+    ] }).then(value => value && typeof value === "object" ? value : null);
   }
 
   async function importBytes(bytes, name, password){

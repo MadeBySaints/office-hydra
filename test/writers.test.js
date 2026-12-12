@@ -213,12 +213,12 @@ test("flat ODP is one XML document the ODF reader opens", () => {
 test("Word 97 output is a compound file with a readable text table", () => {
   const bytes = W.doc({ title: "Report", html: HTML });
   const file = Cfb.parse(bytes);
-  assert.deepEqual(file.names().sort(), ["1Table", "WordDocument"]);
+  assert.deepEqual(file.names().sort(), ["1Table", "Data", "WordDocument"]);
   const entries = Doc.readContainer(bytes);
   const parsed = Doc.read(entries);
   assert.ok(parsed.paragraphs >= 7);
   assert.match(parsed.html, /Quarterly report/);
-  assert.match(parsed.html, /Alpha 7/);
+  assert.match(parsed.html, /Alpha[\s\S]*7/);
 });
 
 test("Excel 97 output is a compound workbook with values, formulas and merges", () => {
@@ -310,4 +310,143 @@ test("a PDF-imported page keeps positioned text in ODP", () => {
   assert.match(xml, /fo:color="#112233"/);
   assert.match(xml, /Line/);
   assert.doesNotMatch(xml, /presentation:class="title"/);
+});
+
+test("Word 97 export preserves editable runs, tables and embedded pictures", () => {
+  const parsed = Doc.read(Doc.readContainer(W.doc({ title: "Rich export", html: HTML })));
+  assert.match(parsed.html, /<b>bold<\/b>/);
+  assert.match(parsed.html, /<i>italic<\/i>/);
+  assert.match(parsed.html, /<table/);
+  assert.match(parsed.html, /data:image\/png;base64,/);
+});
+
+test("native PPT and PPS contain ordered editable slides and real picture streams", () => {
+  const Ppt = require("../js/formats/ppt.js");
+  for(const ext of ["ppt", "pps"]){
+    const bytes = W[ext](DECK, { theme: THEME });
+    const file = Cfb.parse(bytes);
+    assert.ok(file.names().includes("PowerPoint Document"));
+    assert.ok(file.names().includes("Current User"));
+    assert.ok(file.names().includes("Pictures"));
+    const streams = {};
+    file.names().forEach(name => { streams[name] = file.stream(name); });
+    const deck = Ppt.read(streams);
+    assert.equal(deck.slides.length, 2);
+    assert.match(deck.slides[0].title, /Opening/);
+    assert.match(deck.slides[1].body, /Item/);
+  }
+});
+
+test("large compound exports allocate DIFAT sectors and align following streams", () => {
+  const bytes = new Uint8Array(8 * 1024 * 1024 + 3);
+  bytes[bytes.length - 1] = 73;
+  const output = W.cfb([{ name: "Large", data: bytes }, { name: "Next", data: new Uint8Array([3, 7]) }]);
+  const header = new DataView(output.buffer, output.byteOffset, output.byteLength);
+  assert.ok(header.getUint32(44, true) > 109);
+  assert.ok(header.getUint32(72, true) > 0);
+  const file = Cfb.parse(output);
+  assert.equal(file.stream("Large").length, bytes.length);
+  assert.equal(file.stream("Large").at(-1), 73);
+  assert.equal(file.stream("Next")[1], 7);
+});
+
+test("legacy export reports presentation features that cannot round-trip", () => {
+  const report = W.legacyDeckReport({ transition: "fade", slides: [{
+    notes: "Speaker notes", builds: { title: "fade" }, tables: [{ cells: [["A"]] }]
+  }] });
+  assert.deepEqual(report, { tables: 1, builds: 1, transitions: 1, notes: 1 });
+});
+
+test("sparse ODS and flat ODS retain the last Excel cell without expanding empty rectangles", () => {
+  const book = { freeze: true, freezeCol: true, tabs: [{ name: "Sparse", cells: {
+    A1: "start", XFD1048576: "edge", C10: 0, D10: "TRUE", E10: "FALSE"
+  }, style: { XFC1048575: { b: 1 } }, heights: { 1048575: 32 }, widths: { 16383: 180 } }] };
+  const entries = unzip(W.ods(book));
+  const zipped = text(entries["content.xml"]), flat = W.fods(book);
+  for(const xml of [zipped, flat]){
+    assert.ok(xml.length < 15000, "sparse XML stays small at full Excel dimensions");
+    let row = 0, found = {};
+    for(const match of xml.matchAll(/<table:table-row\b([^>]*)>([\s\S]*?)<\/table:table-row>/g)){
+      let col = 0;
+      for(const cell of match[2].matchAll(/<table:(?:table-cell|covered-table-cell)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/table:table-cell>)/g)){
+        const value = /<text:p>([^<]*)<\/text:p>/.exec(cell[2] || "");
+        if(value && value[1]) found[value[1]] = [row, col];
+        col += Number((/table:number-columns-repeated="(\d+)"/.exec(cell[1]) || [0, 1])[1]);
+      }
+      assert.equal(col, 16384, "each repeated row still represents exactly the sheet width");
+      row += Number((/table:number-rows-repeated="(\d+)"/.exec(match[1]) || [0, 1])[1]);
+    }
+    assert.equal(row, 1048576);
+    assert.deepEqual(found.edge, [1048575, 16383]);
+    assert.deepEqual(found.start, [0, 0]);
+    assert.deepEqual(found["0"], [9, 2]);
+    assert.match(xml, /office:boolean-value="true"/);
+    assert.match(xml, /office:boolean-value="false"/);
+    assert.match(xml, /style:row-height="0\.85cm"/);
+    assert.match(xml, /style:column-width="4\.76cm"/);
+  }
+  const settings = text(entries["settings.xml"]);
+  for(const xml of [settings, flat]){
+    assert.match(xml, /config:name="HorizontalSplitMode" config:type="short">2</);
+    assert.match(xml, /config:name="VerticalSplitMode" config:type="short">2</);
+  }
+});
+
+test("sparse ODS preserves empty merge coverage and metadata-only extents", () => {
+  const book = { tabs: [{ name: "Merge", cells: { B3: "joined" }, style: { F7: { i: 1 } },
+    merges: [{ r1: 2, c1: 1, r2: 4, c2: 3 }], heights: { 8: 24 }, widths: { 8: 150 } }] };
+  const flat = W.fods(book);
+  assert.match(flat, /number-columns-spanned="3" table:number-rows-spanned="3"/);
+  assert.match(flat, /table:covered-table-cell table:number-columns-repeated="3"/);
+  assert.match(flat, /table:table-row table:number-rows-repeated="2"><table:table-cell\/><table:covered-table-cell/);
+  assert.match(flat, /table:table-row table:number-rows-repeated="2"/);
+  assert.match(flat, /table:table-cell\/><table:table-cell table:number-columns-spanned="3"[\s\S]*?<text:p>joined<\/text:p>/);
+  assert.match(flat, /table:number-columns-repeated="5"\/><table:table-cell table:style-name="ce1"/);
+  assert.match(flat, /fo:font-style="italic"/);
+  assert.match(flat, /style:row-height="0\.64cm"/);
+  assert.match(flat, /style:column-width="3\.97cm"/);
+  assert.throws(() => W.fods({ tabs: [{ cells: {}, merges: [
+    { r1: 0, c1: 0, r2: 2, c2: 2 }, { r1: 1, c1: 1, r2: 3, c2: 3 }
+  ] }] }), /Overlapping/);
+});
+
+test("XLS rejects coordinates and references outside BIFF8 instead of wrapping", () => {
+  for(const tab of [
+    { cells: { A65537: "outside" } }, { cells: { IW1: "outside" } },
+    { style: { A65537: { b: 1 } } }, { style: { IW1: { b: 1 } } },
+    { merges: [{ r1: 0, c1: 0, r2: 65536, c2: 0 }] },
+    { merges: [{ r1: 0, c1: 0, r2: 0, c2: 256 }] },
+    { heights: { 65536: 20 } }, { widths: { 256: 100 } },
+    { cells: { A1: "=A65537" } }, { cells: { A1: "=SUM(IV1:IW1)" } }
+  ]) assert.throws(() => W.xls({ tabs: [tab] }), /65,536 rows and 256 columns/);
+  for(const tab of [{ cells: { A0: "bad" } }, { heights: { "0x10": 20 } },
+    { merges: [{ r1: 3, c1: 0, r2: 2, c2: 0 }] }]){
+    assert.throws(() => W.xls({ tabs: [tab] }), /invalid/);
+  }
+  assert.ok(W.xls({ tabs: [{ cells: { IV65536: 0 }, style: { IV65536: { b: 1 } },
+    heights: { 65535: 22 }, widths: { 255: 120 } }] }).length < 10000);
+});
+
+test("XLS retains styled blank cells and splits large merge lists into valid records", () => {
+  const merges = Array.from({ length: 1100 }, (_, row) => ({ r1: row, c1: 0, r2: row, c2: 1 }));
+  const bytes = W.xls({ tabs: [{ name: "Blanks", cells: { A1: 0 }, style: { C4: { b: 1 } }, merges }] });
+  const stream = Cfb.parse(bytes).stream("Workbook"), view = new DataView(stream.buffer, stream.byteOffset, stream.byteLength);
+  let at = 0, mergeCount = 0, styledBlank = false, numericZero = false;
+  while(at + 4 <= stream.length){
+    const type = view.getUint16(at, true), size = view.getUint16(at + 2, true);
+    assert.ok(size <= 8224, "BIFF records fit their standard maximum");
+    if(type === 0x00e5) mergeCount += view.getUint16(at + 4, true);
+    if(type === 0x0201 && view.getUint16(at + 4, true) === 3 && view.getUint16(at + 6, true) === 2) styledBlank = true;
+    if(type === 0x0203 && view.getFloat64(at + 10, true) === 0) numericZero = true;
+    at += size + 4;
+  }
+  assert.equal(mergeCount, 1100);
+  assert.ok(styledBlank);
+  assert.ok(numericZero);
+});
+
+test("positioned ODP text keeps rotation without adding a gold accent bar", () => {
+  const xml = W.fodp({ slides: [{ texts: [{ text: "Rotated", x: 10, y: 20, w: 25, h: 10, rotate: 15 }] }] });
+  assert.match(xml, /draw:transform="rotate \(-0\.261799/);
+  assert.doesNotMatch(xml, /draw:style-name="grBar"/);
 });

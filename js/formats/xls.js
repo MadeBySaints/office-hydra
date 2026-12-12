@@ -13,7 +13,7 @@
     ? require("./legacy-sheets.js")
     : (root.App.formats && root.App.formats.legacySheets);
 
-  const MAX_ROWS = 10000;
+  const MAX_ROWS = 65536;
   const MAX_COLS = 256;
   const EOF_ERRORS = {
     0x00: "#NULL!", 0x07: "#DIV/0!", 0x0F: "#VALUE!", 0x17: "#REF!",

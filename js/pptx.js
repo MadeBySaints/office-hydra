@@ -47,11 +47,18 @@
       '</a:rPr><a:t>' + esc(text) + '</a:t></a:r></a:p>';
   }
 
-  function textBox(id, name, x, y, w, h, paras, anchor){
+  function textBox(id, name, x, y, w, h, paras, anchor, rotate){
+    const degrees = Number.isFinite(Number(rotate)) ? Number(rotate) % 360 : 0;
+    const angle = degrees * Math.PI / 180;
+    const cx = emu(w, EMU_W), cy = emu(h, EMU_H);
+    // DrawingML rotates around the centre; the editor rotates around top left.
+    const left = emu(x, EMU_W) - cx / 2 + Math.cos(angle) * cx / 2 - Math.sin(angle) * cy / 2;
+    const top = emu(y, EMU_H) - cy / 2 + Math.sin(angle) * cx / 2 + Math.cos(angle) * cy / 2;
     return '<p:sp><p:nvSpPr><p:cNvPr id="' + id + '" name="' + esc(name) + '"/>' +
       '<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>' +
-      '<p:spPr><a:xfrm><a:off x="' + emu(x, EMU_W) + '" y="' + emu(y, EMU_H) + '"/>' +
-      '<a:ext cx="' + emu(w, EMU_W) + '" cy="' + emu(h, EMU_H) + '"/></a:xfrm>' +
+      '<p:spPr><a:xfrm' + (degrees ? ' rot="' + Math.round(degrees * 60000) + '"' : '') +
+      '><a:off x="' + Math.round(left) + '" y="' + Math.round(top) + '"/>' +
+      '<a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm>' +
       '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr>' +
       '<p:txBody><a:bodyPr wrap="square" anchor="' + (anchor || "t") + '"><a:normAutofit/></a:bodyPr>' +
       '<a:lstStyle/>' + paras + '</p:txBody></p:sp>';
@@ -315,7 +322,7 @@
           size: size, color: color, bold: !!box.bold, italic: !!box.italic,
           align: align, face: box.font || ""
         })).join("");
-        shapes.push(textBox(id++, "Text " + id, box.x, box.y, box.w, box.h, paras));
+        shapes.push(textBox(id++, "Text " + id, box.x, box.y, box.w, box.h, paras, undefined, box.rotate));
       });
     }
 
