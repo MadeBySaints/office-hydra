@@ -16,6 +16,7 @@ const FILES = [
   "desktop/preload.js",
   "desktop/asset-path.js",
   "desktop/smoke-sheets.js",
+  "desktop/smoke-compat.js",
   "desktop/smoke-slides.js",
   "package.json",
   "README.md",
