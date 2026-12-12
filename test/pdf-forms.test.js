@@ -24,5 +24,5 @@ test('read-only fields cannot be modified and choice fields display their labels
   const box={form:Forms.clean({name:'Read only',value:'fixed',readOnly:true})};
   Forms.setValue({slides:[{texts:[box]}]},box,'changed');
   assert.equal(box.form.value,'fixed');
-  assert.equal(Forms.display(Forms.clean({control:'choice',value:'b',options:[{value:'b',label:'Blue'}]})),'Blue');
+  assert.equal(Forms.display(Forms.clean({control:'choice',value:'b',options:[null,42,{value:'b',label:'Blue'}]})),'Blue');
 });

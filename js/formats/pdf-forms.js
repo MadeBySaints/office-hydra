@@ -12,7 +12,8 @@
       control, type: String(raw.type || "Tx"), onValue: String(raw.onValue || "Yes").slice(0, 500),
       checked: !!raw.checked, readOnly: !!raw.readOnly, required: !!raw.required,
       multiline: !!raw.multiline, maxLength: Math.max(0, Math.min(32768, Number(raw.maxLength) || 0)),
-      options: (Array.isArray(raw.options) ? raw.options : []).slice(0, 1000).map(option => ({
+      options: (Array.isArray(raw.options) ? raw.options : []).slice(0, 1000)
+        .filter(option => option && typeof option === "object").map(option => ({
         value: String(option.value || "").slice(0, 1000), label: String(option.label || option.value || "").slice(0, 1000)
       }))
     };
