@@ -8,8 +8,8 @@
     ? require("./legacy-sheets.js")
     : (root.App.formats && root.App.formats.legacySheets);
 
-  const MAX_ROWS = 10000;
-  const MAX_COLS = 256;
+  const MAX_ROWS = 1048576;
+  const MAX_COLS = 16384;
 
   function fields(line){
     const out = [];

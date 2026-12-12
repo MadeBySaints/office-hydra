@@ -49,12 +49,12 @@ test("a formula cell writes <f> and a typed cached value", () => {
 });
 
 test("the grid cap matches the new sheet size", () => {
-  assert.equal(Formula.MAX_ROWS, 10000);
-  assert.equal(Formula.MAX_COLS, 256);
-  assert.ok(Formula.refParts("A10000"));
-  assert.ok(Formula.refParts("IV1"));
-  assert.equal(Formula.refParts("A10001"), null);
-  assert.equal(Formula.refParts("IW1"), null);
+  assert.equal(Formula.MAX_ROWS, 1048576);
+  assert.equal(Formula.MAX_COLS, 16384);
+  assert.ok(Formula.refParts("A1048576"));
+  assert.ok(Formula.refParts("XFD1"));
+  assert.equal(Formula.refParts("A1048577"), null);
+  assert.equal(Formula.refParts("XFE1"), null);
 });
 
 test("a column chart part round-trips through the parser", () => {
@@ -109,7 +109,7 @@ test("stacked and bar charts keep their direction", () => {
 test("an unsupported chart kind is refused, not guessed", () => {
   assert.equal(Charts.fromChartXml(
     '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart">' +
-    "<c:chart><c:plotArea><c:scatterChart/></c:plotArea></c:chart></c:chartSpace>"), null);
+    "<c:chart><c:plotArea><c:radarChart/></c:plotArea></c:chart></c:chartSpace>"), null);
 });
 
 test("a drawing anchors one chart frame per chart", () => {

@@ -539,6 +539,7 @@
     let dropped = 0;
     let maxRows = 40;
     let maxCols = 12;
+    let storedCells = 0;
 
     tables.forEach((table, tableIndex) => {
       const name = attr(table, "table:name") || "Sheet" + (tableIndex + 1);
@@ -552,9 +553,9 @@
       function columns(node){
         (node && node.children ? node.children : []).forEach(child => {
           if(child.name === "table:table-column"){
-            const repeat = clamp(parseInt(attr(child, "table:number-columns-repeated") || "1", 10) || 1, 1, 256);
+            const repeat = clamp(parseInt(attr(child, "table:number-columns-repeated") || "1", 10) || 1, 1, 16384);
             const props = resolvedStyle(styles, attr(child, "table:style-name"));
-            for(let r = 0; r < repeat && column < 256; r++){
+            for(let r = 0; r < repeat && column < 16384; r++){
               if(props.width) widths[column] = Math.round(props.width);
               column++;
             }
@@ -569,29 +570,39 @@
       let row = 0;
       rowsOfTable(table, false).forEach(entry => {
         const rowNode = entry.node;
-        const repeat = clamp(parseInt(attr(rowNode, "table:number-rows-repeated") || "1", 10) || 1, 1, 10000);
+        const repeat = clamp(parseInt(attr(rowNode, "table:number-rows-repeated") || "1", 10) || 1, 1, 1048576);
         const hasValue = (rowNode.children || []).some(child =>
           (child.name === "table:table-cell" || child.name === "table:covered-table-cell") &&
           (cellValue(child) !== "" || attr(child, "table:formula") !== "" ||
-           attr(child, "table:number-columns-spanned") !== "" || attr(child, "table:number-rows-spanned") !== ""));
-        const copies = hasValue ? repeat : 1;
-        for(let copy = 0; copy < copies && row < 10000; copy++){
+           attr(child, "table:number-columns-spanned") !== "" || attr(child, "table:number-rows-spanned") !== "" || cellStyle(child, styles)));
+        if(!hasValue){ row += repeat; return; }
+        const copies = repeat;
+        if(copies > 200000) throw new Error("That repeated ODS data exceeds the 200,000-cell import budget.");
+        for(let copy = 0; copy < copies && row < 1048576; copy++){
           let col = 0;
           (rowNode.children || []).forEach(cell => {
             if(cell.name !== "table:table-cell" && cell.name !== "table:covered-table-cell") return;
-            const span = clamp(parseInt(attr(cell, "table:number-columns-repeated") || "1", 10) || 1, 1, 256);
-            for(let r = 0; r < span && col < 256; r++){
+            const span = clamp(parseInt(attr(cell, "table:number-columns-repeated") || "1", 10) || 1, 1, 16384);
+            if(cell.name === "table:covered-table-cell" ||
+                (cellValue(cell) === "" && !attr(cell, "table:formula") && !cellStyle(cell, styles) &&
+                 !attr(cell, "table:number-columns-spanned") && !attr(cell, "table:number-rows-spanned"))){
+              col = Math.min(16384, col + span); return;
+            }
+            for(let r = 0; r < span && col < 16384; r++){
               if(cell.name === "table:covered-table-cell"){ col++; continue; }
               const ref = colName(col) + (row + 1);
               let value = cellValue(cell);
               const formula = translateFormula(attr(cell, "table:formula"));
               if(formula) value = "=" + formula;
               const st = cellStyle(cell, styles);
+              if(value !== "" || st){
+                if(++storedCells > 200000) throw new Error("That ODS file exceeds the 200,000-cell import budget.");
+              }
               if(value !== "") cells[ref] = value;
               if(st) style[ref] = st;
-              const colspan = clamp(parseInt(attr(cell, "table:number-columns-spanned") || "1", 10) || 1, 1, 256);
-              const rowspan = clamp(parseInt(attr(cell, "table:number-rows-spanned") || "1", 10) || 1, 1, 10000);
-              if((colspan > 1 || rowspan > 1) && copy === 0 && col + colspan <= 256 && row + rowspan <= 10000){
+              const colspan = clamp(parseInt(attr(cell, "table:number-columns-spanned") || "1", 10) || 1, 1, 16384);
+              const rowspan = clamp(parseInt(attr(cell, "table:number-rows-spanned") || "1", 10) || 1, 1, 1048576);
+              if((colspan > 1 || rowspan > 1) && copy === 0 && col + colspan <= 16384 && row + rowspan <= 1048576){
                 merges.push({ r1: row, c1: col, r2: row + rowspan - 1, c2: col + colspan - 1 });
               }
               /* A run of empty repeated cells must not invent the full grid
@@ -608,8 +619,8 @@
         if(repeat > copies && hasValue) dropped += Math.min(repeat - copies, 9999);
       });
 
-      const rows = clamp(Math.max(40, usedR + 1), 40, 10000);
-      const cols = clamp(Math.max(12, usedC + 1), 12, 256);
+      const rows = clamp(Math.max(40, usedR + 1), 40, 1048576);
+      const cols = clamp(Math.max(12, usedC + 1), 12, 16384);
       maxRows = Math.max(maxRows, rows);
       maxCols = Math.max(maxCols, cols);
       tabs.push({

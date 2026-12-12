@@ -3,10 +3,10 @@
   const { $, $$, store, files, toast, flash, ui, download } = App;
   const Vba = App.formats && App.formats.vba;
 
-  /* The grid holds up to 10,000 x 256. Only a window of rows is in the DOM, so
-     the cap no longer decides how much work a scroll costs. */
-  const MIN_ROWS = 8, MAX_ROWS = 10000, MIN_COLS = 4, MAX_COLS = 256;
-  const WINDOW_ROWS = 90, DEFAULT_ROW_H = 30;
+  /* Excel-sized sparse worksheets paint only a window of rows and columns.
+     Compressed spacer rows keep the entire height reachable in Chromium. */
+  const MIN_ROWS = 8, MAX_ROWS = 1048576, MIN_COLS = 4, MAX_COLS = 16384;
+  const WINDOW_ROWS = 90, WINDOW_COLS = 60, DEFAULT_ROW_H = 30, DEFAULT_COL_W = 104;
   let COLS = 12, ROWS = 40;
 
   const homeEl = $("#sheets-home");
@@ -135,8 +135,11 @@
 
   let rowWindow = { start: 0, end: 0 };
   let renderedRows = [];
+  let renderedCols = [];
+  let colWindow = { start: 0, end: 0 };
   const rowElements = [];
   let rendering = false;
+  let rowScale = 1;
 
   function rowHeight(r){
     const t = tab();
@@ -145,8 +148,13 @@
   }
 
   function heightBetween(from, to){
-    let total = 0;
-    for(let r = from; r <= to; r++) total += rowHeight(r);
+    if(to < from) return 0;
+    let total = (to - from + 1) * DEFAULT_ROW_H;
+    const heights = (tab() && tab().heights) || {};
+    Object.keys(heights).forEach(key => {
+      const r = Number(key), height = Number(heights[key]);
+      if(r >= from && r <= to && isFinite(height) && height > 0) total += height - DEFAULT_ROW_H;
+    });
     return total;
   }
 
@@ -155,10 +163,44 @@
     const tr = document.createElement("tr");
     tr.className = "grid-gap grid-gap-" + kind;
     const td = document.createElement("td");
-    td.colSpan = COLS + 1;
+    td.colSpan = renderedCols.length + 1 + (colWindow.start > 1 ? 1 : 0) + (colWindow.end < COLS - 1 ? 1 : 0);
     td.style.cssText = "height:" + height + "px;padding:0;border:0;background:transparent";
     tr.appendChild(td);
     tbody.appendChild(tr);
+  }
+
+  function columnWidth(c){
+    const width = Number((tab() && tab().widths || {})[c]);
+    return isFinite(width) && width > 0 ? width : DEFAULT_COL_W;
+  }
+
+  function widthBetween(from, to){
+    if(to < from) return 0;
+    let total = (to - from + 1) * DEFAULT_COL_W;
+    const widths = (tab() && tab().widths) || {};
+    Object.keys(widths).forEach(key => {
+      const c = Number(key), width = Number(widths[key]);
+      if(c >= from && c <= to && isFinite(width) && width > 0) total += width - DEFAULT_COL_W;
+    });
+    return total;
+  }
+
+  function indexAtOffset(offset, count, sizeBetween){
+    let lo = 0, hi = count - 1;
+    while(lo < hi){
+      const mid = Math.floor((lo + hi) / 2);
+      if(sizeBetween(0, mid) <= offset) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+
+  function addColumnGap(parent, tag, width){
+    if(width <= 0) return;
+    const gap = document.createElement(tag);
+    gap.className = "grid-gap-horizontal";
+    gap.style.cssText = "width:" + width + "px;min-width:0;padding:0;border:0;background:transparent";
+    parent.appendChild(gap);
   }
 
   function addRow(tbody, r, sheet, heights){
@@ -170,19 +212,23 @@
     rh.dataset.row = r;
     tr.appendChild(rh);
     const row = [];
-    for(let c = 0; c < COLS; c++){
+    renderedCols.forEach(c => {
+      if(c === colWindow.start && c > 0) addColumnGap(tr, "td", widthBetween(1, c - 1));
       const merge = mergeAt(sheet, r, c);
-      if(merge && !isMergeAnchor(merge, r, c)){ row.push(null); continue; }
+      const firstCol = c === 0 && colWindow.start > 0 ? 0 : Math.max(merge ? merge.c1 : c, colWindow.start);
+      const firstRow = r === 0 && rowWindow.start > 0 ? 0 : Math.max(merge ? merge.r1 : r, rowWindow.start);
+      if(merge && (r !== firstRow || c !== firstCol)){ row[c] = null; return; }
       const td = document.createElement("td");
       td.dataset.r = r;
       td.dataset.c = c;
       if(merge){
-        td.rowSpan = merge.r2 - merge.r1 + 1;
-        td.colSpan = merge.c2 - merge.c1 + 1;
+        td.rowSpan = r === 0 && rowWindow.start > 0 ? 1 : Math.min(merge.r2, rowWindow.end) - firstRow + 1;
+        td.colSpan = c === 0 && colWindow.start > 0 ? 1 : Math.min(merge.c2, colWindow.end) - firstCol + 1;
       }
       tr.appendChild(td);
-      row.push(td);
-    }
+      row[c] = td;
+    });
+    addColumnGap(tr, "td", widthBetween(colWindow.end + 1, COLS - 1));
     cells[r] = row;
     rowElements[r] = tr;
     renderedRows.push(r);
@@ -192,21 +238,32 @@
   /* Build the header and a window of rows. Row 0 is always first in tbody so
      the frozen-row CSS still pins it; a spacer row keeps the scroll height of
      every row that is not in the DOM. */
-  function buildGrid(start){
+  function buildGrid(start, columnStart){
     rendering = true;
     table.innerHTML = "";
     const sheet = tab();
     const widths = (sheet && sheet.widths) || {};
+    // Chromium caps table height. Compress only spacer rows; painted rows retain their real size.
+    rowScale = Math.min(1, 8000000 / Math.max(1, heightBetween(0, ROWS - 1)));
+
+    const count = COLS > 256 ? WINDOW_COLS : COLS;
+    const firstCol = Math.max(0, Math.min(COLS - count, Math.round(columnStart == null ? colWindow.start : Number(columnStart) || 0)));
+    colWindow = { start: firstCol, end: Math.min(COLS - 1, firstCol + count - 1) };
+    renderedCols = [];
+    if(firstCol > 0) renderedCols.push(0);
+    for(let c = firstCol; c <= colWindow.end; c++) renderedCols.push(c);
 
     const group = document.createElement("colgroup");
     const cornerCol = document.createElement("col");
     cornerCol.style.width = "44px";
     group.appendChild(cornerCol);
-    for(let c = 0; c < COLS; c++){
+    renderedCols.forEach(c => {
+      if(c === firstCol && c > 0) addColumnGap(group, "col", widthBetween(1, c - 1));
       const col = document.createElement("col");
-      col.style.width = (widths[c] || 104) + "px";
+      col.style.width = columnWidth(c) + "px";
       group.appendChild(col);
-    }
+    });
+    addColumnGap(group, "col", widthBetween(colWindow.end + 1, COLS - 1));
     table.appendChild(group);
 
     const thead = document.createElement("thead");
@@ -214,24 +271,21 @@
     const corner = document.createElement("th");
     corner.className = "rowhead";
     htr.appendChild(corner);
-    for(let c = 0; c < COLS; c++){
+    renderedCols.forEach(c => {
+      if(c === firstCol && c > 0) addColumnGap(htr, "th", widthBetween(1, c - 1));
       const th = document.createElement("th");
       th.textContent = colName(c);
       th.dataset.col = c;
       htr.appendChild(th);
-    }
+    });
+    addColumnGap(htr, "th", widthBetween(colWindow.end + 1, COLS - 1));
     thead.appendChild(htr);
     table.appendChild(thead);
 
     let first = Math.max(0, Math.min(ROWS - 1, Math.round(Number(start) || 0)));
     let end = Math.min(ROWS - 1, first + WINDOW_ROWS - 1);
-    /* A merge that starts above the window keeps its anchor row; without it
-       the covered cells would be missing and every later column would move. */
-    if(sheet){
-      mergesOf(sheet).forEach(m => {
-        if(m.r2 >= first && m.r1 <= end && m.r1 < first) first = m.r1;
-      });
-    }
+    // Clip spanning merges to the painted row window; never expand the DOM to an entire merge.
+    rowWindow = { start: first, end: end };
 
     cells.length = 0;
     rowElements.length = 0;
@@ -240,27 +294,41 @@
     const heights = (sheet && sheet.heights) || {};
     if(first > 0){
       addRow(tbody, 0, sheet, heights);
-      addSpacer(tbody, heightBetween(1, first - 1), "top");
+      addSpacer(tbody, heightBetween(1, first - 1) * rowScale, "top");
     }
     for(let r = first; r <= end; r++) addRow(tbody, r, sheet, heights);
-    if(end < ROWS - 1) addSpacer(tbody, heightBetween(end + 1, ROWS - 1), "bottom");
+    if(end < ROWS - 1) addSpacer(tbody, heightBetween(end + 1, ROWS - 1) * rowScale, "bottom");
     table.appendChild(tbody);
     rowWindow = { start: first, end: end };
     rendering = false;
   }
 
-  function ensureRow(r){
-    if(cells[r]) return true;
+  function ensureRow(r, c){
+    const column = c == null ? sel.fc : c;
+    if(cells[r] && cells[r][column]) return true;
     if(!fileId) return false;
     const start = Math.max(0, Math.min(r - 10, ROWS - WINDOW_ROWS));
-    buildGrid(start);
+    const count = COLS > 256 ? WINDOW_COLS : COLS;
+    const first = Math.max(0, Math.min(column - 5, COLS - count));
+    buildGrid(start, first);
     recomputeAll();
-    return !!cells[r];
+    return !!(cells[r] && cells[r][column]);
   }
 
   function windowScroll(){
     if(rendering || editing || !fileId || !renderedRows.length) return;
     const box = wrapEl.getBoundingClientRect();
+    if(COLS > 256){
+      const first = indexAtOffset(Math.max(0, wrapEl.scrollLeft - 44 - 16), COLS, widthBetween);
+      if(first < colWindow.start || first > colWindow.end - 8){
+        const next = Math.max(0, Math.min(first - 5, COLS - WINDOW_COLS));
+        if(next !== colWindow.start){
+          buildGrid(rowWindow.start, next);
+          recomputeAll();
+          paintSelection();
+        }
+      }
+    }
     const top = box.top + 26;
     let seen = null;
     for(const r of renderedRows){
@@ -274,11 +342,12 @@
          stays in the DOM, so its position and the saved row heights locate
          the target even when rows have been resized. */
       let offset = Math.max(0, top - rowElements[0].getBoundingClientRect().top);
-      let target = 0;
-      while(target < ROWS - 1 && offset >= rowHeight(target)){
-        offset -= rowHeight(target);
-        target++;
+      if(rowScale < 1){
+        const extent = Math.max(1, wrapEl.scrollHeight - wrapEl.clientHeight);
+        offset = Math.min(1, Math.max(0, wrapEl.scrollTop / extent)) *
+          Math.max(0, heightBetween(0, ROWS - 1) - wrapEl.clientHeight);
       }
+      const target = indexAtOffset(offset, ROWS, heightBetween);
       if(target < rowWindow.start || target > rowWindow.end){
         buildGrid(Math.max(0, Math.min(target - 10, ROWS - WINDOW_ROWS)));
         recomputeAll();
@@ -311,6 +380,13 @@
       r2: Math.max(sel.ar, sel.fr), c2: Math.max(sel.ac, sel.fc)
     };
   }
+  function manageable(box, limit){
+    const area = (box.r2 - box.r1 + 1) * (box.c2 - box.c1 + 1);
+    if(area <= (limit || 200000)) return true;
+    toast("Select a smaller range for this action. Large sparse workbooks can still use XLSX.");
+    return false;
+  }
+
   const single = () => sel.ar === sel.fr && sel.ac === sel.fc;
   function selLabel(){
     if(single()) return refOf(sel.fr, sel.fc);
@@ -321,7 +397,8 @@
   function paintCell(r, c){
     const t = tab();
     if(!t || !cells[r] || !cells[r][c]) return;
-    const ref = refOf(r, c);
+    const merge = mergeAt(t, r, c);
+    const ref = merge ? refOf(merge.r1, merge.c1) : refOf(r, c);
     if(editingRef === ref) return;
     const td = cells[r][c];
     const text = rawIn(t, ref);
@@ -366,7 +443,7 @@
   function recomputeAll(){
     if(!fileId) return;
     renderedRows.forEach(r => {
-      for(let c = 0; c < COLS; c++) paintCell(r, c);
+      renderedCols.forEach(c => paintCell(r, c));
     });
   }
 
@@ -375,7 +452,7 @@
     renderedRows.forEach(r => {
       const row = cells[r];
       if(!row) return;
-      for(let c = 0; c < COLS; c++){
+      for(const c of renderedCols){
         const td = row[c];
         if(!td) continue;
         const inside = r >= R.r1 && r <= R.r2 && c >= R.c1 && c <= R.c2;
@@ -518,10 +595,10 @@
 
   function startEdit(r, c, initial){
     if(editing || !fileId) return;
-    if(!ensureRow(r)) return;
     const anchor = anchorOf(r, c);
     r = anchor.r;
     c = anchor.c;
+    if(!ensureRow(r, c)) return;
     const ref = refOf(r, c);
     if(!cells[r] || !cells[r][c]) return;
     const td = cells[r][c];
@@ -600,14 +677,17 @@
   }
 
   function clearSelection(){
-    const R = rect();
-    for(let r = R.r1; r <= R.r2; r++){
-      for(let c = R.c1; c <= R.c2; c++){
-        setCell(refOf(r, c), "");
-        const t = tab();
-        if(t.style[refOf(r, c)]) delete t.style[refOf(r, c)];
-      }
-    }
+    const R = rect(), t = tab();
+    if(!t) return;
+    [t.cells, t.style].forEach(values => {
+      Object.keys(values || {}).forEach(ref => {
+        const p = parseRef(ref);
+        if(p && p.r >= R.r1 && p.r <= R.r2 && p.c >= R.c1 && p.c <= R.c2) delete values[ref];
+      });
+    });
+    mergesOf(t).forEach(m => {
+      if(m.r1 <= R.r2 && m.r2 >= R.r1 && m.c1 <= R.c2 && m.c2 >= R.c1) delete t.cells[refOf(m.r1, m.c1)];
+    });
     recomputeAll();
     paintSelection();
     saveSoon();
@@ -694,6 +774,7 @@
   table.addEventListener("copy", e => {
     if(editing || !fileId) return;
     const R = rect();
+    if(!manageable(R)){ e.preventDefault(); return; }
     const t = tab();
     const lines = [];
     for(let r = R.r1; r <= R.r2; r++){
@@ -775,6 +856,7 @@
     const t = tab();
     if(!t) return;
     const R = rect();
+    if(!manageable(R)) return;
     for(let r = R.r1; r <= R.r2; r++){
       for(let c = R.c1; c <= R.c2; c++){
         const ref = refOf(r, c);
@@ -829,6 +911,7 @@
     const t = tab();
     if(!t) return;
     const R = rect();
+    if(!manageable(R)) return;
     const existing = mergeAt(t, R.r1, R.c1);
 
     if(single() && existing){
@@ -865,6 +948,7 @@
     const t = tab();
     if(!t) return;
     const R = rect();
+    if(!manageable(R)) return;
     for(let r = R.r1; r <= R.r2; r++){
       for(let c = R.c1; c <= R.c2; c++){
         delete t.style[refOf(r, c)];
@@ -1010,7 +1094,7 @@
     }
     const box = boxOf(chart.range);
     const fallback = { type: chart.type, categories: [], series: [], title: chart.title || "Chart" };
-    if(!box) return fallback;
+    if(!box || (box.r2 - box.r1 + 1) * (box.c2 - box.c1 + 1) > 6000) return fallback;
 
     let header = 0;
     if(box.r2 > box.r1){
@@ -1032,7 +1116,7 @@
         if(v === "") continue;
         if(typeof v === "number") nums++; else text++;
       }
-      firstIsCat = text > 0 && text >= nums;
+      firstIsCat = chart.type === "scatter" || (text > 0 && text >= nums);
     }
 
     const categories = [];
@@ -1055,7 +1139,7 @@
     if(!series.length) series.push({ label: "Series", values: categories.map(() => 0) });
 
     const spec = { type: chart.type, categories, series, title: chart.title || "Chart" };
-    if(chart.type === "pie") spec.series = spec.series.slice(0, 1);
+    if(chart.type === "pie" || chart.type === "doughnut") spec.series = spec.series.slice(0, 1);
     return spec;
   }
 
@@ -1111,6 +1195,7 @@
   $("#sheet-chart").addEventListener("click", () => {
     if(!fileId) return;
     if(single()) return toast("Select a range first — drag across the cells to chart.");
+    if(!manageable(rect(), 6000)) return;
     const t = tab();
     const range = selLabel();
     t.charts = chartsOf(t);
@@ -1130,7 +1215,7 @@
   function rangeTable(b, tabIndex, range){
     const t = b.tabs[tabIndex];
     const box = boxOf(range);
-    if(!t || !box) return null;
+    if(!t || !box || !manageable(box, 50000)) return null;
 
     const cell = "border:1px solid #d0d5dd;padding:6px 10px;font-size:13px;text-align:left";
     const head = "border:1px solid #d0d5dd;padding:6px 10px;font-size:12px;font-weight:700;background:#f3f6fa;text-align:left";
@@ -1237,6 +1322,7 @@
       if(p.r > maxR) maxR = p.r;
       if(p.c > maxC) maxC = p.c;
     });
+    if(!manageable({ r1: 0, c1: 0, r2: maxR, c2: maxC }, 1000000)) return;
     const lines = [];
     for(let r = 0; r <= maxR; r++){
       const row = [];
@@ -1417,9 +1503,16 @@
   function sheetXml(t, reg){
     const box = usedBox(t);
     let rows = "";
-    for(let r = 0; r <= box.maxR; r++){
+    const rowRefs = {};
+    new Set(Object.keys(t.cells || {}).concat(Object.keys(t.style || {}))).forEach(ref => {
+      const p = parseRef(ref);
+      if(!p || p.r >= MAX_ROWS || p.c >= MAX_COLS) return;
+      (rowRefs[p.r] || (rowRefs[p.r] = [])).push(p.c);
+    });
+    Object.keys(t.heights || {}).forEach(r => { if(!rowRefs[r]) rowRefs[r] = []; });
+    Object.keys(rowRefs).map(Number).sort((a, b) => a - b).forEach(r => {
       let line = "";
-      for(let c = 0; c <= box.maxC; c++){
+      for(const c of rowRefs[r].sort((a, b) => a - b)){
         const ref = refOf(r, c);
         const text = rawIn(t, ref);
         const st = (t.style && t.style[ref]) || {};
@@ -1450,8 +1543,10 @@
           (numeric ? "<v>" + Number(value) + "</v>"
             : '<is><t xml:space="preserve">' + xmlEsc(value) + "</t></is>") + "</c>";
       }
-      if(line) rows += '<row r="' + (r + 1) + '">' + line + "</row>";
-    }
+      const height = Number((t.heights || {})[r]);
+      if(line || height > 0) rows += '<row r="' + (r + 1) + '"' +
+        (height > 0 ? ' ht="' + (height * 0.75) + '" customHeight="1"' : "") + '>' + line + "</row>";
+    });
 
     const widths = Object.keys(t.widths || {}).filter(key => t.widths[key]).map(key => {
       const c = parseInt(key, 10) + 1;
@@ -2213,6 +2308,10 @@
   $("#sheet-export-pdf").addEventListener("click", () => {
     if(!fileId) return;
     saveNow();
+    if(book.tabs.some(t => {
+      const box = usedBox(t);
+      return !manageable({ r1: 0, c1: 0, r2: box.maxR, c2: box.maxC }, 50000);
+    })) return;
     const body = book.tabs.map((t, i) =>
       (i ? '<div style="page-break-before:always"></div>' : "") + pdfSheet(t)).join("");
     const html = "<!doctype html><html><head><meta charset='utf-8'><title>" +
@@ -2231,6 +2330,7 @@
     const t = tab();
     if(!t) return;
     const R = rect();
+    if(!manageable(R)) return;
     if(R.r1 >= R.r2) return toast("Select the rows you want to sort first.");
     if(mergesOf(t).some(m => !(m.r2 < R.r1 || m.r1 > R.r2 || m.c2 < R.c1 || m.c1 > R.c2))){
       return toast("Sorting merged cells would break them — unmerge this range first.");
@@ -2779,7 +2879,7 @@
       quals.push(m);
       return "\u0001" + (quals.length - 1) + "\u0001";
     });
-    const shifted = masked.replace(/([A-Za-z]{1,3})(\d{1,4})/g, (m, cs, rs) => {
+    const shifted = masked.replace(/([A-Za-z]{1,3})(\d{1,7})/g, (m, cs, rs) => {
       const c = colIndex(cs.toUpperCase());
       const r = parseInt(rs, 10) - 1;
       if(c < 0 || r < 0) return m;
@@ -3063,8 +3163,8 @@
     store.set("open.sheet", id);
 
     setMode(true);
-    buildGrid();
-    if(wrapEl) wrapEl.scrollTop = 0;
+    buildGrid(0, 0);
+    if(wrapEl){ wrapEl.scrollTop = 0; wrapEl.scrollLeft = 0; }
     recomputeAll();
     paintSelection();
     syncBar();

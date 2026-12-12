@@ -236,6 +236,44 @@ test("a workbook keeps formulas and charts through an XLSX round trip", async t 
   assert.ok(tbody.children.length <= 92, "only the row window is in the DOM, got " +
     tbody.children.length + " rows");
 
+  await t.test("a full-size sparse sheet keeps a bounded two-dimensional DOM and XLSX", () => {
+    const far = App.files.create("sheet", "Far corner", {
+      active: 0, rows: 1048576, cols: 16384,
+      tabs: [{ name: "Far", cells: { XFD1048576: "Far corner" }, style: {}, charts: [],
+        rules: [], validations: [], merges: [], widths: {}, heights: {} }]
+    });
+    App.apps.sheets.open(far.id);
+    assert.deepEqual(App.apps.sheets.dims(), { rows: 1048576, cols: 16384 });
+    const group = table.children.find(child => child.tagName === "COLGROUP");
+    assert.ok(group.children.length <= 64, "only a column window and spacers are in the DOM");
+    const bytes = App.apps.sheets.xlsxBuild();
+    assert.ok(bytes.length < 10000, "far-corner blanks are not materialized");
+    const parts = unzipParts(bytes);
+    assert.match(parts["xl/worksheets/sheet1.xml"], /<c r="XFD1048576"/);
+    App.apps.sheets.importEntries(parts, "Far.xlsx");
+    assert.equal(calls.created.at(-1).data.tabs[0].cells.XFD1048576, "Far corner");
+    assert.equal(calls.created.at(-1).data.rows, 1048576);
+    assert.equal(calls.created.at(-1).data.cols, 16384);
+  });
+
+  await t.test("doughnut and scatter chart types survive a workbook round trip", () => {
+    const meta = App.files.create("sheet", "More charts", {
+      active: 0, rows: 40, cols: 8,
+      tabs: [{ name: "XY", cells: { A1: "X", B1: "Y", A2: "0", A3: "1", A4: "10", B2: "2", B3: "3", B4: "4" },
+        style: {}, charts: [{ id: "scatter", type: "scatter", range: "A1:B4", title: "XY" },
+          { id: "ring", type: "doughnut", range: "A1:B4", title: "Parts" }],
+        rules: [], validations: [], merges: [], widths: {}, heights: {} }]
+    });
+    App.apps.sheets.open(meta.id);
+    const bytes = App.apps.sheets.xlsxBuild();
+    if(process.env.QUARTET_MORE_CHARTS_OUT) fs.writeFileSync(path.resolve(process.env.QUARTET_MORE_CHARTS_OUT), bytes);
+    const parts = unzipParts(bytes);
+    assert.match(parts["xl/charts/chart1.xml"], /<c:scatterChart>/);
+    assert.match(parts["xl/charts/chart2.xml"], /<c:doughnutChart>/);
+    App.apps.sheets.importEntries(parts, "More.xlsx");
+    assert.deepEqual(calls.created.at(-1).data.tabs[0].charts.map(chart => chart.type), ["scatter", "doughnut"]);
+  });
+
   layout.wrap = wrap;
   wrap.getBoundingClientRect = () => ({ top: 0, bottom: 320, height: 320 });
   const rowAt = r => {
