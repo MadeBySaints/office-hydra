@@ -1,0 +1,3 @@
+Label,Value,Flag
+"Quoted ""word""",21,TRUE
+Beta,-0.125,FALSE
