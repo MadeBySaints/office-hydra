@@ -4,6 +4,8 @@
 
 ### Added
 
+- Native ODG basic vector geometry and transforms as a safe SVG layer, with
+  raster pictures and editable text. Advanced unsupported shapes are reported.
 - AbiWord `.abw`/`.zabw`, typed `.dif`, and basic `.vsdx` import, with safe
   bounded parsing and explicit skipped-feature reports.
 - Excel reference bounds with sparse XLSX/ODS serialization, full-column basic

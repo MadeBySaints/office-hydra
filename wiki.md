@@ -687,7 +687,7 @@ EPUB cannot carry VBA. Sparse ODS/FODS export compresses empty rows/cells, while
 BIFF8 XLS refuses data outside its own 65,536 × 256 format bounds.
 
 **Extra importers say exactly what they do.** Flat ODF reuses the ODF reader on
-one XML document. `.odg` maps drawing pages to slides and skips vectors. A
+one XML document. `.odg` maps drawing pages to slides and common vectors to a safe SVG layer. A
 legacy iWork package is read from its `index.xml`; a modern IWA package has no
 public schema here, so Quartet uses its embedded `preview.pdf` through the PDF
 reader — real pages and editable text, not a native parse. `.wpd` extracts

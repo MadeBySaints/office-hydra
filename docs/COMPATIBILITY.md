@@ -14,7 +14,7 @@ through **Open file**; desktop file associations cover fewer formats.
 | AbiWord | ABW/ZABW rich text, lists, nested tables, safe links and embedded raster pictures | Import only; fields, sections, unsupported styles and advanced objects remain partial. |
 | DIF | Typed Software Arts DIF spreadsheet values | Import only; formatting and formulas are not carried by this reader. |
 | Visio | VSDX page/master relationships, cached basic geometry, groups, pictures and editable text | Import only; vector layer is an SVG image. ShapeSheet formulas, advanced geometry, rich/rotated text and live diagram semantics remain partial. |
-| OpenDocument Drawing | ODG pages, text and pictures | Drawing support is partial; see current geometry importer and skipped-shape report. No native ODG export. |
+| OpenDocument Drawing | ODG pages, basic rect/ellipse/line/polygon/path geometry, supported transforms, text and raster pictures | Vectors become one SVG image layer; text uses the existing title/body layout. Custom geometry, advanced routing, gradients/hatches and embedded SVG pictures are skipped/reported. No native ODG export. |
 | iWork | Legacy XML text and modern Pages/Numbers/Keynote embedded PDF preview recovery | No native IWA editing or native iWork export. A package without a usable preview may not open. Numbers text recovery retains a 10,000-line per-page budget and does not reconstruct cells/formulas. |
 | WordPerfect | WPD paragraph extraction | Formatting, tables, pictures and document structures remain incomplete; no WPD export. |
 | Macros | Byte-exact opaque VBA preservation through DOCM/XLSM/PPTM, up to 16 MiB | Never executed. Signatures and unsupported macro systems are not preserved. Save can fail if the whole document exceeds storage. |
@@ -48,7 +48,7 @@ page-image fallback is budgeted separately and may require splitting a large PDF
 
 ABW gzip expansion is bounded to 24 MiB; embedded images retain the Docs image
 budget. VSDX import has a 200-page, 20,000-shape-node and 16 MiB generated-vector
-budget. Unsupported geometry is reported rather than fabricated.
+budget. ODG additionally bounds each XML part to 12 MiB, with 200 pages, 20,000 shapes, 16 MiB generated SVG and 32 MiB aggregate raster data. Unsupported geometry is reported rather than fabricated.
 
 ## Verification
 

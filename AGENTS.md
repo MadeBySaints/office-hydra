@@ -503,7 +503,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   pick at 120 MB, an expanded archive at 256 MB and 5000 parts.
 - **Extra readers are honest about their limits.** `.fodt/.fods/.fodp` reuse the
   ODF reader on one flat XML document; `.odg` turns drawing pages into slides and
-  skips vectors. Legacy iWork `index.xml` keeps text; a modern IWA package is
+  imports common vectors as a safe SVG layer. Legacy iWork `index.xml` keeps text; a modern IWA package is
   opened through its embedded `preview.pdf`, so it is a page image plus editable
   text, not a native iWork parse. `.wpd` extracts paragraphs from WordPerfect
   5.x/6+ and skips formatting. Say so in the toast.

@@ -225,7 +225,7 @@ Backups contain `{ app: "quartet-office", version: 2, files: [{ meta, data }] }`
 | --- | --- | --- |
 | Docs | `.docx`/`.docm` (OOXML with page setup, header/footer, numbering, table styles and images), `.doc` (Word 97 runs, tables and inline pictures), `.odt`/`.fodt`, `.rtf`, `.epub`, `.md`, PDF, `.html`, `.txt`, print; `.docx`, `.doc`, `.odt`, `.fodt`, `.rtf`, `.md` and `.epub` import | ribbon right side / Import Word, Open file |
 | Sheets | `.xlsx`/`.xlsm` (all tabs, styles, formulas, merges, rules, validation and native charts), `.xls` (BIFF8), `.ods`/`.fods`, CSV of the active tab, PDF; chart `.svg` | `XLSX`, `XLS`, `ODS`, `FODS`, `CSV`, `PDF`, chart strip |
-| Slides | `.pptx`/`.pptm` (OOXML, with the deck master, tables, transitions, builds and positioned text), `.odp`/`.fodp`, PDF, self-contained `.html` deck; `.pptx`/`.ppt`/`.pps`/`.odp` import; editable PDF text/pictures/forms (page-image fallback); images as slides | `Open file`, `Import PPTX`, `PDF pages`, `Images` on the home screen; `PPTX`, `ODP`, `PDF`, `Download` in the editor |
+| Slides | `.pptx`/`.pptm` (OOXML, with the deck master, tables, transitions, builds and positioned text), `.ppt`/`.pps` (native legacy, with named fidelity limits), `.odp`/`.fodp`, PDF, self-contained `.html` deck; `.pptx`/`.ppt`/`.pps`/`.odp` import; editable PDF text/pictures/forms (page-image fallback); images as slides | `Open file`, `Import PPTX`, `PDF pages`, `Images` on the home screen; `PPTX`, `PPT`, `PPS`, `ODP`, `PDF`, `Download` in the editor |
 | Photos | `.png` (transparency) or `.jpg` (quality slider) at 1×, 2× or the original photo's resolution; canvas is flattened; metadata stripped; also clipboard and Docs/Slides | `Export`, `Copy image`, `To Docs`, `To Slides` |
 
 ## Find it fast
@@ -296,6 +296,8 @@ Backups contain `{ app: "quartet-office", version: 2, files: [{ meta, data }] }`
 | `test/additional-imports.test.js` | ABW, DIF and Visio regression fixtures |
 | `test/pdf-forms.test.js` | Field values, escaping, radio groups and read-only rules |
 | `test/sheets-scale.test.js` | Excel limits, sparse ODF ranges, formulas and charts |
+| `test/odg-vectors.test.js` | Native ODF geometry, transforms and controlled SVG output |
+| `test/legacy-acceptance.test.js` | Independent optional LibreOffice DOC/PPT/PPS consumer checks |
 | `docs/COMPATIBILITY.md` | Supported operations, budgets and remaining limitations |
 
 Slide text boxes optionally retain `rotate` (degrees clockwise at top left) and
