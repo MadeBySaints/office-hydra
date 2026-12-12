@@ -1427,7 +1427,7 @@ async function runSmoke(win){
       out.largest = document.querySelectorAll("#bs-largest .bs-largest-row").length >= 1;
 
       var key = "quartet.__smoke.fill";
-      var big = new Array(2150001).join("x");
+      var big = "x".repeat(Math.floor(App.storageBudget * 0.82 / 2));
       var wrote = true;
       try { localStorage.setItem(key, big); } catch(e){ wrote = false; }
       out.wrote = wrote;
@@ -1733,7 +1733,7 @@ async function runSmoke(win){
     a11y.trappedForward === true && a11y.trappedBack === true &&
     a11y.closed === true && a11y.opener === true && a11y.restored === true &&
     a11y.card === true && a11y.cardOpened === true &&
-    !!quota && quota.nav === true && /of 5 MB used/.test(quota.text) &&
+    !!quota && quota.nav === true && /of 64 MB used/.test(quota.text) &&
     quota.largest === true && quota.wrote === true && quota.sumMatch === true &&
     quota.warn === true && quota.pct >= 80 && quota.warnCleared === true && quota.widthAfter < 80 &&
     !!containment && containment.asset === 200 && containment.missing === 404 &&
@@ -2311,7 +2311,7 @@ if(!app.requestSingleInstanceLock()){
       let height = box ? Math.abs(Number(box[4]) - Number(box[2])) : 540;
       if(!isFinite(width) || width < 20) width = 960;
       if(!isFinite(height) || height < 20) height = 540;
-      return { count: Math.max(1, Math.min(40, count)), width: width, height: height };
+      return { count: Math.max(1, count), width: width, height: height };
     }
 
     onCall("quartet:pdf-import", async event => {
@@ -2331,7 +2331,8 @@ if(!app.requestSingleInstanceLock()){
         const stat = await fs.promises.stat(file);
         if(stat.size > 60 * 1024 * 1024) return { ok: false, error: "That PDF is larger than 60 MB." };
         const info = pdfPageInfo(await fs.promises.readFile(file));
-        const pages = Math.min(info.count, 20);
+        if(info.count > 1000) return { ok: false, error: "Choose a PDF with at most 1,000 pages for page-image import." };
+        const pages = info.count;
         const fit = Math.min(1280 / info.width, 1500 / info.height, 2.5);
         const width = Math.max(480, Math.round(info.width * fit));
         const height = Math.max(270, Math.round(info.height * fit));
@@ -2350,12 +2351,16 @@ if(!app.requestSingleInstanceLock()){
         });
         viewer.setContentSize(width, height);
         const out = [];
+        let imageBytes = 0;
         for(let page = 1; page <= pages; page++){
           await viewer.loadFile(file, { hash: "toolbar=0&navpanes=0&view=fit&page=" + page });
           await new Promise(resolve => setTimeout(resolve, page === 1 ? 900 : 450));
           const shot = await viewer.webContents.capturePage({ x: 2, y: 2, width: width - 4, height: height - 4 });
           const resized = shot.resize({ width: Math.min(1100, shot.getSize().width), quality: "good" });
-          out.push(resized.toDataURL());
+          const dataUrl = resized.toDataURL();
+          imageBytes += dataUrl.length * 2;
+          if(imageBytes > 32 * 1024 * 1024) return { ok: false, error: "The rendered PDF exceeds the image import budget. Split it into smaller page ranges." };
+          out.push(dataUrl);
         }
         return { ok: true, name: path.basename(file), pageCount: info.count, pages: out,
           width: info.width, height: info.height };

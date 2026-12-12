@@ -99,3 +99,14 @@ test("writes positioned PDF text boxes, not a title and body", async () => {
   assert.doesNotMatch(xml, /Fallback title/);
   assert.doesNotMatch(xml, /Fallback body/);
 });
+
+test("rotated text keeps its top-left anchor in DrawingML", async () => {
+  const parts = unzip(await Pptx.build({ slides: [{ layout: "blank", texts: [{
+    x: 10, y: 20, w: 20, h: 10, rotate: 90, text: "Rotated", html: "Rotated", size: 3
+  }] }] }, {}));
+  const slide = parts["ppt/slides/slide1.xml"];
+  assert.match(slide, /<a:xfrm rot="5400000">/);
+  // DrawingML rotates around the centre; CSS uses the top-left corner.
+  assert.match(slide, /<a:off x="-342900" y="2247900"\/>/);
+  assert.match(slide, /<a:t>Rotated<\/a:t>/);
+});

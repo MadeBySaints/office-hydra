@@ -2,6 +2,7 @@
   "use strict";
   const { $, $$, store, files, toast, flash, download, escapeHtml, ui, relTime } = App;
   const Vba = App.formats && App.formats.vba;
+  const PdfForms = App.formats && App.formats.pdfForms;
 
   const ACCENTS = ["#c43e1c", "#2b579a", "#217346", "#5b5fc7", "#7b2d8e", "#1f2937"];
 
@@ -74,7 +75,9 @@
         bold: !!raw.bold,
         italic: !!raw.italic,
         font: String(raw.font || "").replace(/[^\w +.,-]/g, "").slice(0, 40),
-        kind: kind
+        kind: kind,
+        rotate: Number.isFinite(Number(raw.rotate)) ? Math.max(-360, Math.min(360, Number(raw.rotate))) : 0,
+        form: PdfForms ? PdfForms.clean(raw.form) : null
       };
     };
     const tableOf = raw => {
@@ -119,7 +122,7 @@
             h: Number(im.h) || 32
           })) : [],
           layout: LAYOUTS.indexOf(s.layout) === -1 ? "content" : s.layout,
-          texts: Array.isArray(s.texts) ? s.texts.slice(0, 400).map(textBoxOf) : [],
+          texts: Array.isArray(s.texts) ? s.texts.slice(0, 20000).map(textBoxOf) : [],
           tables: Array.isArray(s.tables) ? s.tables.map(tableOf) : [],
           builds: (function(map){
             const clean = {};
@@ -527,7 +530,25 @@
       el.style.textAlign = box.align;
       el.style.fontWeight = box.bold ? "700" : "";
       el.style.fontStyle = box.italic ? "italic" : "";
+      if(box.rotate){ el.style.transform = "rotate(" + box.rotate + "deg)"; el.style.transformOrigin = "0 0"; }
       if(box.font) el.style.fontFamily = '"' + box.font.replace(/["<>]/g, "") + '", system-ui, sans-serif';
+      if(editable && box.kind === "form" && box.form && PdfForms){
+        const control = PdfForms.control(box.form, document);
+        const update = () => {
+          const value = box.form.control === "checkbox" || box.form.control === "radio"
+            ? (control.checked ? box.form.onValue : "Off") : control.value;
+          PdfForms.setValue(deck, box, value);
+          if(box.form.control === "radio") renderTexts(slide, host, true);
+          saveSoon();
+        };
+        control.addEventListener("input", update);
+        control.addEventListener("change", update);
+        control.addEventListener("keydown", event => event.stopPropagation());
+        control.addEventListener("mousedown", event => event.stopPropagation());
+        el.appendChild(control);
+        host.appendChild(el);
+        return;
+      }
       el.innerHTML = box.html || "";
       if(editable){
         el.contentEditable = "true";
@@ -1570,7 +1591,7 @@
       "function draw(){root.innerHTML='';slides.forEach(function(s,k){var d=document.createElement('div');d.className='slide'+(k===i?' on':'');" +
       "var c=document.createElement('div');c.className='card';c.style.position='relative';if(s.texts&&s.texts.length){c.style.padding='0';c.style.borderTop='0';c.style.display='block';}" +
       "(s.images||[]).forEach(function(p){var im=document.createElement('img');im.src=p.src;im.style.cssText='position:absolute;object-fit:contain;left:'+p.x+'%;top:'+p.y+'%;width:'+p.w+'%;height:'+p.h+'%';c.appendChild(im);});" +
-      "(s.texts||[]).forEach(function(t){var d=document.createElement('div');d.style.cssText='position:absolute;left:'+t.x+'%;top:'+t.y+'%;width:'+t.w+'%;height:'+t.h+'%;font-size:'+t.size+'cqh;line-height:1.15;white-space:pre-wrap;color:'+t.color+';text-align:'+t.align+';font-weight:'+(t.bold?'700':'400')+';font-style:'+(t.italic?'italic':'normal');d.innerHTML=t.html||'';c.appendChild(d);});" +
+      "(s.texts||[]).forEach(function(t){var d=document.createElement('div');d.style.cssText='position:absolute;left:'+t.x+'%;top:'+t.y+'%;width:'+t.w+'%;height:'+t.h+'%;font-size:'+t.size+'cqh;line-height:1.15;white-space:pre-wrap;color:'+t.color+';text-align:'+t.align+';font-weight:'+(t.bold?'700':'400')+';font-style:'+(t.italic?'italic':'normal');d.style.transform='rotate('+(Number(t.rotate)||0)+'deg)';d.style.transformOrigin='0 0';d.innerHTML=t.html||'';c.appendChild(d);});" +
       "if(!(s.texts&&s.texts.length)){" +
       "var h=document.createElement('h1');h.style.position='relative';h.innerHTML=s.titleHtml||s.title.replace(/[&<>]/g,function(x){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[x];});c.appendChild(h);" +
       "if(s.img){var im=document.createElement('img');im.className='im';im.src=s.img;c.appendChild(im);}" +
@@ -1616,7 +1637,8 @@
         '%;height:' + box.h + '%;font:' + (box.bold ? "700 " : "") + (box.italic ? "italic " : "") +
         size.toFixed(2) + 'pt/1.15 ' + (box.font ? '"' + String(box.font).replace(/["<>]/g, "") + '", ' : "") +
         family + ';color:' + box.color + ';text-align:' + box.align +
-        ';white-space:pre-wrap;overflow:visible;z-index:2">' + (box.html || escapeHtml(box.text)) + "</div>";
+        ';white-space:pre-wrap;overflow:visible;z-index:2;transform-origin:0 0;transform:rotate(' +
+        (Number(box.rotate) || 0) + 'deg)">' + (box.html || escapeHtml(box.text)) + "</div>";
     }).join("") : "";
     const chart = s.img
       ? '<img src="' + s.img + '" style="max-height:38%;max-width:100%;align-self:center;object-fit:contain">'

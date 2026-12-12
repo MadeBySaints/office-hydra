@@ -5,15 +5,15 @@
    bytes back into a macro-enabled export with the correct content type and
    relationship. Nothing here parses, compiles or executes a macro. The project
    signature part is not copied, so a re-exported project is unsigned; the
-   source streams themselves are byte-for-byte. The 2 MB ceiling is the
-   document store's quota, not a format limit: an oversized project is named in
+   source streams themselves are byte-for-byte. The 16 MiB ceiling is an
+   application resource budget, not a format limit: an oversized project is named in
    a toast and left out rather than silently truncated. */
 
 (function(root){
   "use strict";
 
   const App = root.App || (root.App = {});
-  const MAX_BYTES = 2 * 1024 * 1024;
+  const MAX_BYTES = 16 * 1024 * 1024;
   const VBA_TYPE = "application/vnd.ms-office.vbaProject";
   const VBA_REL = "http://schemas.microsoft.com/office/2006/relationships/vbaProject";
   const SIGNATURE = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
