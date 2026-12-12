@@ -145,6 +145,7 @@
 
   function rangeBounds(text, fallback){
     const halves = String(text || "").split(":");
+    if(halves.length > 2) return null;
     const a = cellRefIn(halves[0], fallback);
     const b = cellRefIn(halves[1] || halves[0], a ? a.tab : fallback);
     if(!a || !b || !a.tab || !b.tab || a.tab !== b.tab) return null;
@@ -167,6 +168,7 @@
 
   function rangeCells(text, fallback){
     const halves = String(text || "").split(":");
+    if(halves.length > 2) return null;
     const a = cellRefIn(halves[0], fallback);
     const b = cellRefIn(halves[1] || halves[0], a ? a.tab : fallback);
     if(!a || !b || !a.tab || !b.tab || a.tab !== b.tab) return null;
@@ -321,10 +323,12 @@
           if(range){ validRange = true; range.forEach(item => items.push(item)); }
           else {
             const one = cellRefIn(part, target);
-            if(one) items.push(one);
+            if(one && one.tab) items.push(one);
             else if(part !== "" && isFinite(Number(part))) items.push({ literal: Number(part) });
+            else bad = bad || (one || /[:!]/.test(part) || /^\$?[A-Z]{1,3}\$?\d+$/.test(part) ? ERR.REF : ERR.NAME);
           }
         });
+        if(bad) return "(0)";
         if(!items.length && validRange) return "(0)";
         if(!items.length){
           /* SUM(1,2) is arithmetic; SUM(TOTAL) with no such name is #NAME?. */

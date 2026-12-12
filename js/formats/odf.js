@@ -134,6 +134,11 @@
       const width = attr(col, "style:column-width") || attr(col, "fo:column-width");
       if(width) out.width = lengthPx(width);
     }
+    const row = kid(style, "style:table-row-properties");
+    if(row){
+      const height = attr(row, "style:row-height") || attr(row, "fo:row-height");
+      if(height) out.height = lengthPx(height);
+    }
     return out;
   }
 
@@ -547,6 +552,7 @@
       const style = {};
       const merges = [];
       const widths = {};
+      const heights = {};
       let usedR = -1, usedC = -1;
       let column = 0;
 
@@ -575,6 +581,12 @@
           (child.name === "table:table-cell" || child.name === "table:covered-table-cell") &&
           (cellValue(child) !== "" || attr(child, "table:formula") !== "" ||
            attr(child, "table:number-columns-spanned") !== "" || attr(child, "table:number-rows-spanned") !== "" || cellStyle(child, styles)));
+        const rowStyle = resolvedStyle(styles, attr(rowNode, "table:style-name"));
+        if(rowStyle.height){
+          if(repeat > 200000) throw new Error("That repeated ODS row style exceeds the 200,000-row import budget.");
+          for(let i = 0; i < repeat && row + i < 1048576; i++) heights[row + i] = Math.round(rowStyle.height);
+          usedR = Math.max(usedR, Math.min(1048575, row + repeat - 1));
+        }
         if(!hasValue){ row += repeat; return; }
         const copies = repeat;
         if(copies > 200000) throw new Error("That repeated ODS data exceeds the 200,000-cell import budget.");
@@ -619,12 +631,13 @@
         if(repeat > copies && hasValue) dropped += Math.min(repeat - copies, 9999);
       });
 
+      Object.keys(widths).forEach(col => { usedC = Math.max(usedC, Number(col)); });
       const rows = clamp(Math.max(40, usedR + 1), 40, 1048576);
       const cols = clamp(Math.max(12, usedC + 1), 12, 16384);
       maxRows = Math.max(maxRows, rows);
       maxCols = Math.max(maxCols, cols);
       tabs.push({
-        name, cells, style, charts: [], rules: [], validations: [], merges, widths, heights: {}
+        name, cells, style, charts: [], rules: [], validations: [], merges, widths, heights
       });
     });
 

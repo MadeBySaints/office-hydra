@@ -260,6 +260,7 @@
     renderedCols.forEach(c => {
       if(c === firstCol && c > 0) addColumnGap(group, "col", widthBetween(1, c - 1));
       const col = document.createElement("col");
+      col.dataset.col = c;
       col.style.width = columnWidth(c) + "px";
       group.appendChild(col);
     });
@@ -1519,7 +1520,7 @@
         const id = reg.xf(st, borderSides(t, r, c, st));
         const attr = id ? ' s="' + id + '"' : "";
         if(!text){
-          if(st.bg || st.bd) line += '<c r="' + ref + '"' + attr + "/>";
+          if(id) line += '<c r="' + ref + '"' + attr + "/>";
           continue;
         }
         if(text.charAt(0) === "="){
@@ -1528,7 +1529,7 @@
         }
         const value = text;
         if(value === ""){
-          if(st.bg || st.bd) line += '<c r="' + ref + '"' + attr + "/>";
+          if(id) line += '<c r="' + ref + '"' + attr + "/>";
           continue;
         }
         if(st.f === "date"){
@@ -1753,7 +1754,7 @@
       download((nameEl.value.trim() || "workbook") + "." + ext, output, type);
       toast(label + " exported");
     } catch(error){
-      toast("That workbook could not be written as " + label + ".");
+      toast(error && error.message ? error.message : "That workbook could not be written as " + label + ".");
     }
   }
 
@@ -1941,6 +1942,18 @@
     return widths;
   }
 
+  function parseHeights(xml){
+    const heights = {};
+    const re = /<row\b([^>]*?)\/?>/g;
+    let m;
+    while((m = re.exec(xml))){
+      const row = parseInt((/\br="(\d+)"/.exec(m[1]) || [])[1] || "0", 10);
+      const height = parseFloat((/\bht="([\d.]+)"/.exec(m[1]) || [])[1] || "0");
+      if(row > 0 && row <= MAX_ROWS && height > 0) heights[row - 1] = height / 0.75;
+    }
+    return heights;
+  }
+
   function parseSheetXml(xml, shared, styles){
     const cells = {};
     const style = {};
@@ -1968,10 +1981,11 @@
           value = text ? decodeXml(text[1]) : "";
         } else {
           const raw = /<v>([\s\S]*?)<\/v>/.exec(body);
-          if(!raw) continue;
-          value = decodeXml(raw[1]);
-          if(type === "s") value = shared[parseInt(value, 10)] || "";
-          else if(type === "b") value = value === "1" ? "TRUE" : "FALSE";
+          if(raw){
+            value = decodeXml(raw[1]);
+            if(type === "s") value = shared[parseInt(value, 10)] || "";
+            else if(type === "b") value = value === "1" ? "TRUE" : "FALSE";
+          }
         }
         if(value !== "") cells[ref] = value;
       }
@@ -2152,7 +2166,7 @@
         validations: [],
         merges: parseMerges(xml),
         widths: parseCols(xml),
-        heights: {}
+        heights: parseHeights(xml)
       });
     }
 
@@ -2210,11 +2224,17 @@
 
     let maxR = 0, maxC = 0;
     tabs.forEach(t => {
-      Object.keys(t.cells).forEach(ref => {
+      Object.keys(t.cells).concat(Object.keys(t.style)).forEach(ref => {
         const p = parseRef(ref);
         if(!p) return;
         if(p.r > maxR) maxR = p.r;
         if(p.c > maxC) maxC = p.c;
+      });
+      Object.keys(t.heights).forEach(row => { maxR = Math.max(maxR, Number(row)); });
+      Object.keys(t.widths).forEach(col => { maxC = Math.max(maxC, Number(col)); });
+      t.merges.forEach(merge => {
+        maxR = Math.max(maxR, merge.r2);
+        maxC = Math.max(maxC, merge.c2);
       });
     });
 
@@ -2433,7 +2453,7 @@
   document.addEventListener("mousemove", e => {
     if(!colResize) return;
     const width = Math.max(46, Math.min(420, Math.round(colResize.w + e.clientX - colResize.x)));
-    const col = table.querySelectorAll("colgroup col")[colResize.c + 1];
+    const col = table.querySelector('colgroup col[data-col="' + colResize.c + '"]');
     if(col) col.style.width = width + "px";
     const t = tab();
     if(t){ t.widths = t.widths || {}; t.widths[colResize.c] = width; }
@@ -2470,8 +2490,7 @@
   document.addEventListener("mousemove", e => {
     if(!rowResize) return;
     const height = Math.max(30, Math.min(240, Math.round(rowResize.h + e.clientY - rowResize.y)));
-    const cell = cells[rowResize.r] && cells[rowResize.r][0];
-    const tr = cell ? cell.parentElement : null;
+    const tr = rowElements[rowResize.r];
     if(tr) tr.style.height = height + "px";
     const t = tab();
     if(t){ t.heights = t.heights || {}; t.heights[rowResize.r] = height; }

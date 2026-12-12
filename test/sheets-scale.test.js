@@ -23,6 +23,16 @@ test("full-height sparse aggregates visit populated cells instead of allocating 
   assert.equal(calculate("=SUM(C1:C1048576)", cells), 0);
 });
 
+test("sparse aggregates propagate every invalid argument", () => {
+  const cells = { A1: "2", A2: "3" };
+  assert.equal(calculate("=SUM(A1:A2,A1:XFE1)", cells), "#REF!");
+  assert.equal(calculate("=SUM(A1:A2,'Missing'!A1)", cells), "#REF!");
+  assert.equal(calculate("=SUM(A1:A2,UNKNOWN)", cells), "#NAME?");
+  assert.equal(calculate("=SUM(C1:C1048576,A1048577)", cells), "#REF!");
+  assert.equal(calculate("=SUM(A1:A2,A1:A2:A3)", cells), "#REF!");
+  assert.equal(calculate("=SUM(A1:A2,2)", cells), 7);
+});
+
 test("math and logical functions retain numbers in their names and nested arguments", () => {
   for(const [expression, expected] of [
     ["=LOG10(1000)", 3], ["=LOG(8,2)", 3], ["=LN(EXP(1))", 1],
@@ -44,6 +54,20 @@ test("ODF repeated empty rows and columns preserve a far-corner cell without mat
   assert.deepEqual(Object.keys(book.tabs[0].cells), ["XFD1048576"]);
   assert.equal(book.rows, 1048576);
   assert.equal(book.cols, 16384);
+});
+
+test("ODS blank repeated rows and metadata-only heights retain their positions", () => {
+  const content = '<office:document-content><office:automatic-styles>' +
+    '<style:style style:name="rh" style:family="table-row"><style:table-row-properties style:row-height="18pt"/></style:style>' +
+    '</office:automatic-styles><office:body><office:spreadsheet><table:table table:name="Sparse">' +
+    '<table:table-row table:number-rows-repeated="2"><table:table-cell/></table:table-row>' +
+    '<table:table-row><table:table-cell/><table:table-cell office:value-type="string"><text:p>Third row</text:p></table:table-cell></table:table-row>' +
+    '<table:table-row table:number-rows-repeated="5"><table:table-cell/></table:table-row>' +
+    '<table:table-row table:style-name="rh"><table:table-cell/></table:table-row>' +
+    '</table:table></office:spreadsheet></office:body></office:document-content>';
+  const book = Odf.readSheet({ content });
+  assert.deepEqual(book.tabs[0].cells, { B3: "Third row" });
+  assert.deepEqual(book.tabs[0].heights, { 8: 24 });
 });
 
 test("doughnut charts keep their OOXML type and visible hole", () => {
