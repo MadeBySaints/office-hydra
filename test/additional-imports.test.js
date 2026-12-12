@@ -92,9 +92,15 @@ test("DIF preserves booleans and distinguishes error markers from zero", () => {
 
 test("DIF refuses malformed/truncated records rather than importing a patch or arbitrary text", () => {
   assert.throws(() => Dif.read("--- a/file\n+++ b/file\n@@ -1 +1 @@"), /DIF/);
-  const valid = fs.readFileSync(path.join(__dirname, "fixtures", "compat-values.dif"), "utf8");
-  assert.throws(() => Dif.read(valid.replace(/-1,0\nEOD\n?$/, "")), /end-of-data/);
-  assert.throws(() => Dif.read(valid.replace('"Label"', "Label")), /not quoted/);
+  const fixture = fs.readFileSync(path.join(__dirname, "fixtures", "compat-values.dif"), "utf8")
+    .replace(/\r\n?/g, "\n");
+  for(const newline of ["\n", "\r\n"]){
+    const valid = fixture.replace(/\n/g, newline);
+    const truncated = valid.replace(/-1,0\r?\nEOD(?:\r?\n)?$/, "");
+    assert.notEqual(truncated, valid, "the mutation must remove the end marker");
+    assert.throws(() => Dif.read(truncated), /end-of-data/);
+    assert.throws(() => Dif.read(valid.replace('"Label"', "Label")), /not quoted/);
+  }
 });
 
 function context(parts){
