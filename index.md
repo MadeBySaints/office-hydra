@@ -10,9 +10,9 @@ protocol, CSP and honest save-failure state, storage meter, keyboard baseline,
 CI checks (including a clean-runner installer acceptance), undo/redo, growable
 sheets, merges/formats, NSIS installer target,
 named ranges, Excel-style formula errors with a formula suite, per-range data
-validation, a 1,048,576 × 16,384 sheet grid with 90-row windowing, XLSX/ODS/XLS
-import/export with freeze panes, conditional rules, merges, validation and live
-charts, DOCX and genuine DOC/ODT FODT RTF EPUB import and export, Docs safe
+validation, a 1,048,576 × 16,384 sheet grid with row/column windowing, XLSX/ODS/XLS
+import/export with styled data and merges; XLSX also carries supported validation,
+conditional rules and live charts, DOCX and genuine DOC/ODT FODT RTF EPUB import and export, Docs safe
 links/image budget/table tools/find options, per-layout deck master, slide
 tables, presenter view, PPTX/PPT/PPS/ODP/FODP export, PPTX timing/theme import,
 PDF import with exact positioned text, forms/notes and Standard-handler
@@ -37,7 +37,7 @@ Quartet Office/
 ├─ docs/screenshots/          Seeded live screenshots used by README.md
 ├─ docs/SIGNING.md            Windows signing options, current prices and the unsigned-release runbook
 ├─ js/                        Renderer (no build step, loaded in order by index.html)
-├─ test/*.test.js             node:test suites: compatibility regression tests — ZIP, DOCX, PPTX, PDF (encryption), ODF, flat ODF, RTF, EPUB, legacy formats, formula cases, chart XML, format writers, VBA, migration, paths, single-app packaging, source build, format picker, layout fixtures, release docs, installer and Linux CI
+├─ test/*.test.js             node:test suites covering ZIP, DOCX, PPTX, PDF (encryption), ODF, flat ODF, RTF, EPUB, legacy formats, formula cases, chart XML, format writers, VBA, migration, paths, single-app packaging, source build, format picker, layout fixtures, release docs, installer and Linux CI
 ├─ test/fixtures/             Real sample DOCX, XLSX, PPTX, PDF, CSV, DIF, ODF, RTF, EPUB and legacy Office files plus their generators
 ├─ .github/workflows/checks.yml  CI: syntax, tests, portable artifact
 ├─ .github/workflows/installers.yml  CI: the installer on a clean runner; marks the installer card

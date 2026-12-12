@@ -11,9 +11,9 @@ results), safe links, image budgeting, table tools, `.docx`/`.doc`/`.odt`/`.rtf`
 import and real `.docx`/`.doc`/`.odt`/`.fodt`/`.rtf`/`.epub`/Markdown/PDF/HTML/TXT
 export, Sheets fills/borders/merges/named ranges/number formats/cross-sheet formulas,
 Excel-style formula errors, a formula regression suite, a 1,048,576 × 16,384 grid
-with 90-row windowing, per-range data validation, snapshot undo for every write, and
-XLSX/ODS/XLS/PDF (styled import **and** export, including freeze panes, conditional
-rules, merges, validation and live charts), slide rich text, free-placed
+with row/column windowing, per-range data validation, snapshot undo for every write, and
+XLSX/ODS/XLS/PDF (styled import **and** export; XLSX additionally carries
+supported conditional rules, validation and live charts), slide rich text, free-placed
 images, a per-layout deck master, editable slide tables, a presenter window,
 slide and element builds, transitions, numbers, PPTX/PPT/PPS/ODP/FODP/PDF/HTML export, `.pptx`
 import with themes and group transforms, legacy `.ppt`/`.pps` formatting and pictures,
@@ -121,7 +121,7 @@ themes are one token set — see `styles.css` and `wiki.md` §7.
 | VBA extraction and OOXML attachment | `js/formats/vba.js` (tested by `test/vba.test.js`) |
 | PDF text geometry, forms, annotations, clipping | `js/formats/pdf.js` (tested by `test/pdf.test.js`) |
 | PDF Standard security handler | `js/formats/pdfcrypt.js` (tested by `test/pdfcrypt.test.js`) |
-| Formula engine (ranges, names, criteria, Excel error codes) | `js/formula.js` (60 cases in `test/formula.test.js`); grid in `js/sheets.js` |
+| Formula engine (ranges, names, criteria, Excel error codes) | `js/formula.js` (cases in `test/formula.test.js`); grid in `js/sheets.js` |
 | Legacy storage migration | `js/migrate.js` (tested by `test/migrate.test.js`) |
 | Asset protocol containment | `desktop/asset-path.js` (tested by `test/path.test.js`) |
 | Docs images, table tools, page setup, `.docx` writer | `js/docs.js` (`docxParts`, `docxBlob`, `wordBlocks`, `tableCommand`) |

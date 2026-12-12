@@ -5,7 +5,7 @@ How the suite works and why. Paths are in `index.md`; rules and commands in
 
 Last verified: 2026-12-12 · office compatibility expansion checked · v3.1.0 · one window with Docs/Sheets/Slides/Photos
 tabs, a navigation-guarded, sandboxed shell with
-a CSP and sender-checked IPC, undo/redo, a 1,048,576 × 16,384 sheet grid with 90-row
+a CSP and sender-checked IPC, undo/redo, a 1,048,576 × 16,384 sheet grid with row/column
 windowing, merges, number formats, named ranges, live XLSX charts and styled
 XLSX/ODS/XLS import/export, DOCX/ODT/DOC/FODT/RTF/EPUB import and export,
 Docs safe links/image budget/table tools/find options,
@@ -649,7 +649,7 @@ Compound File (`js/formats/cfb.js`); `js/formats/xls.js` keeps sheet names,
 values, cached formula results, merges, basic fonts and date formats. `.xlsb`
 is a ZIP of binary parts and `js/formats/xlsb.js` keeps sheet names, shared
 strings and the common cell records. `.dbf`, `.wk1` and `.slk` have their own
-small readers. All five share `js/formats/legacy-sheets.js`, which cuts a
+small readers. All five share `js/formats/legacy-sheets.js`, which bounds a
 workbook to the 1,048,576 × 16,384 grid and creates it through `App.files.create`. The
 import summary always names what was left behind (charts, pictures, colours,
 .xlsb styles and dates); nothing is invented to look complete.
