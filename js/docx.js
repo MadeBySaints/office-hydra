@@ -347,6 +347,22 @@
     return out;
   }
 
+  function partText(xml){
+    const root = parseXml(xml);
+    const paragraphs = all(root, "w:p");
+    return paragraphs.map(paragraph => all(paragraph, "w:t").map(nodeText).join("")
+      .replace(/\s+$/g, "")).filter(Boolean).join("\n");
+  }
+
+  function relatedText(parts, prefix){
+    return Object.keys(parts).filter(name =>
+      new RegExp("^word/" + prefix + "\\d*\\.xml$", "i").test(name))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .map(name => partText(parts[name]))
+      .filter(Boolean)
+      .join("\n") || "";
+  }
+
   function read(parts, media){
     parts = parts || {};
     media = media || {};
@@ -363,7 +379,13 @@
       }
     };
     const html = renderBlocks(body || doc, ctx);
-    return { html: html, skipped: notes.length, notes: notes };
+    return {
+      html: html,
+      header: relatedText(parts, "header"),
+      footer: relatedText(parts, "footer"),
+      skipped: notes.length,
+      notes: notes
+    };
   }
 
   App.docx = { read: read, parseXml: parseXml };

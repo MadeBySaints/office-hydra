@@ -43,11 +43,27 @@
     };
   }
 
+  // Entry names are part of the archive's trust boundary.  Keep the writer
+  // from producing ambiguous or traversal-capable paths if a caller passes
+  // through a user-controlled name.
+  function safeEntryName(value){
+    const name = String(value == null ? "" : value).replace(/\\/g, "/");
+    if(!name || name[0] === "/" || /^[A-Za-z]:\//.test(name) || name.split("/").includes("..")){
+      throw new Error("ZIP entry path is unsafe");
+    }
+    return name;
+  }
+
   function build(files, options){
+    const names = new Set();
     const list = (files || []).map(f => ({
-      name: String(f.name || "file").replace(/^\/+/, ""),
+      name: safeEntryName(f && f.name || "file"),
       bytes: toBytes(f.data)
-    })).filter(f => f.name);
+    })).filter(f => {
+      if(names.has(f.name)) throw new Error("ZIP entry names must be unique");
+      names.add(f.name);
+      return true;
+    });
 
     const stamp = dosStamp(options && options.date);
     const chunks = [];

@@ -7,6 +7,12 @@ local profile. There is no account, no cloud sync and no telemetry. Documents,
 workbooks, decks and photo projects stay on the machine unless you explicitly
 export or share them.
 
+The production-readiness baseline includes 360 regression tests, bounded parsing
+for hostile archive paths, multi-criteria spreadsheet formulas (`SUMIFS`,
+`COUNTIFS`, and `AVERAGEIFS`), and DOCX header/footer extraction that keeps
+page furniture separate from body text. Imports remain data-only: macros and
+document actions are never executed.
+
 [Build from source](BUILDING.md) ·
 [Format support and limits](docs/COMPATIBILITY.md) ·
 [Report a bug](https://github.com/MadeBySaints/quartet-office/issues/new/choose) ·

@@ -69,6 +69,12 @@ const CASES = [
   ["countif is case-insensitive", { A1: "Cat", A2: "dog" }, "B1", "=COUNTIF(A1:A2,\"cat\")", 1],
   ["sumif with a sum range", { A1: "yes", A2: "no", A3: "yes", B1: "2", B2: "9", B3: "3" }, "C1",
     "=SUMIF(A1:A3,\"yes\",B1:B3)", 5],
+  ["sumifs applies two criteria", { A1: "East", A2: "West", A3: "East", B1: "Open", B2: "Open", B3: "Closed", C1: "10", C2: "20", C3: "30" }, "D1",
+    "=SUMIFS(C1:C3,A1:A3,\"East\",B1:B3,\"Open\")", 10],
+  ["countifs applies two criteria", { A1: "East", A2: "West", A3: "East", B1: "Open", B2: "Open", B3: "Closed" }, "C1",
+    "=COUNTIFS(A1:A3,\"East\",B1:B3,\"Open\")", 1],
+  ["averageifs applies two criteria", { A1: "East", A2: "East", A3: "West", B1: "10", B2: "20", B3: "30" }, "C1",
+    "=AVERAGEIFS(B1:B3,A1:A3,\"East\")", 15],
 
   /* ------------------------------------------------- cross-sheet refs */
   ["quoted sheet name", { A1: "1" }, "B1", "='Q4 plan'!A1+1", 11],

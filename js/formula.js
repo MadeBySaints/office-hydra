@@ -312,6 +312,51 @@
         return "(" + total + ")";
       });
 
+    /* Multi-criteria variants use the same row-wise semantics as Excel. Keep
+       the argument parser quote-aware so criteria such as ">10" survive. */
+    function splitArgs(text){
+      const out = [], re = /"(?:""|[^"])*"|[^,]+/g;
+      let m;
+      while((m = re.exec(text))) out.push(m[0].trim());
+      return out;
+    }
+    expr = expr.replace(/\b(SUMIFS|AVERAGEIFS|COUNTIFS)\(\s*([^()]*)\)/g,
+      (m, fn, argsText) => {
+        const args = splitArgs(argsText);
+        const sumText = fn === "COUNTIFS" ? null : args.shift();
+        if(!args.length || args.length % 2){ bad = bad || ERR.VALUE; return "(0)"; }
+        const pairs = [];
+        for(let i = 0; i < args.length; i += 2){
+          const range = rangeCells(args[i], target);
+          if(!range){ bad = bad || ERR.REF; return "(0)"; }
+          pairs.push({ cells: range, test: criterion(args[i + 1]) });
+        }
+        const sums = sumText ? rangeCells(sumText, target) : null;
+        if(sumText && !sums){ bad = bad || ERR.REF; return "(0)"; }
+        const length = pairs[0].cells.length;
+        let total = 0, count = 0, error = null;
+        for(let i = 0; i < length; i++){
+          let match = true;
+          pairs.forEach(pair => {
+            const item = pair.cells[i];
+            if(!item){ match = false; return; }
+            const raw = rawIn(item.tab, item.ref);
+            let value = raw === "" ? "" : (raw.charAt(0) === "=" ? valueIn(item.tab, item.ref, new Set(seen)) : (isNaN(parseFloat(raw.replace(/,/g, "")) ) ? raw : parseFloat(raw.replace(/,/g, ""))));
+            if(isError(value)){ error = error || value; match = false; return; }
+            if(!matchesCriterion(value, pair.test)) match = false;
+          });
+          if(!match) continue;
+          count++;
+          if(fn !== "COUNTIFS"){
+            const n = valueIn(sums[i].tab, sums[i].ref, new Set(seen));
+            if(isError(n)) error = error || n;
+            else total += Number(n) || 0;
+          }
+        }
+        if(error){ bad = bad || error; return "(0)"; }
+        return "(" + (fn === "COUNTIFS" ? count : fn === "AVERAGEIFS" ? (count ? total / count : 0) : total) + ")";
+      });
+
     /* Range aggregates collapse to a number before the expression runs. */
     expr = expr.replace(/\b(SUM|AVERAGE|MIN|MAX|MEDIAN|COUNT|COUNTA|PRODUCT)\(\s*([^()]+?)\s*\)/g,
       (m, fn, args) => {

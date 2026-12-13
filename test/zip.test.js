@@ -45,3 +45,16 @@ test("empty archives are still valid", () => {
   const bytes = Zip.build([]);
   assert.equal(view(bytes).getUint32(bytes.length - 22, true), 0x06054b50);
 });
+
+test("rejects traversal and absolute entry paths", () => {
+  for(const name of ["../outside.txt", "folder/../../outside.txt", "/absolute.txt", "C:\\absolute.txt"]){
+    assert.throws(() => Zip.build([{ name, data: "x" }]), /unsafe/);
+  }
+});
+
+test("rejects duplicate entry names", () => {
+  assert.throws(() => Zip.build([
+    { name: "word/document.xml", data: "first" },
+    { name: "word\\document.xml", data: "second" }
+  ]), /unique/);
+});
