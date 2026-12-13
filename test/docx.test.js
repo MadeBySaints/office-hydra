@@ -101,3 +101,14 @@ test("falls back to a paragraph when the document has no body wrapper", () => {
   const out = Docx.read({ "word/document.xml": "<w:document><w:p><w:r><w:t>Hi</w:t></w:r></w:p></w:document>" }, {});
   assert.equal(out.html, "<p>Hi</p>");
 });
+
+test("extracts header and footer text without adding it to the body", () => {
+  const out = Docx.read(parts({
+    "word/header1.xml": '<w:hdr><w:p><w:r><w:t>Quarterly report</w:t></w:r></w:p></w:hdr>',
+    "word/footer1.xml": '<w:ftr><w:p><w:r><w:t>Page </w:t></w:r><w:r><w:t>1</w:t></w:r></w:p></w:ftr>',
+    "word/header2.xml": '<w:hdr><w:p><w:r><w:t>Appendix</w:t></w:r></w:p></w:hdr>'
+  }), {});
+  assert.equal(out.header, "Quarterly report\nAppendix");
+  assert.equal(out.footer, "Page 1");
+  assert.doesNotMatch(out.html, /Quarterly report|Appendix|Page 1/);
+});

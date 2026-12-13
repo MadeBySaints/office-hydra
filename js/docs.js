@@ -1115,7 +1115,10 @@
       if(imageBytesIn(html) > DOC_IMAGE_BUDGET){
         toast("The imported document has more pictures than the store should hold. Remove one before saving more.");
       }
-      const meta = files.create("doc", label, { html: html, vba: macros || null });
+      const page = {};
+      if(parsed.header) page.header = parsed.header.slice(0, 120);
+      if(parsed.footer) page.footer = parsed.footer.slice(0, 120);
+      const meta = files.create("doc", label, { html: html, page: page, vba: macros || null });
       open(meta.id);
       const dropped = parsed.skipped + (Number(skipped) || 0);
       const why = !macros && Vba && Vba.problem ? Vba.problem(project) : "";
