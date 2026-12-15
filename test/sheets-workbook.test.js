@@ -161,8 +161,8 @@ test("a workbook keeps formulas and charts through an XLSX round trip", async t 
 
   const bytes = App.apps.sheets.xlsxBuild();
   assert.ok(bytes.length > 1000, "a real workbook was written");
-  if(process.env.QUARTET_XLSX_OUT){
-    fs.writeFileSync(path.resolve(process.env.QUARTET_XLSX_OUT), bytes);
+  if(process.env.OFFICEHYDRA_XLSX_OUT){
+    fs.writeFileSync(path.resolve(process.env.OFFICEHYDRA_XLSX_OUT), bytes);
   }
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -310,7 +310,7 @@ test("a workbook keeps formulas and charts through an XLSX round trip", async t 
     });
     App.apps.sheets.open(meta.id);
     const bytes = App.apps.sheets.xlsxBuild();
-    if(process.env.QUARTET_MORE_CHARTS_OUT) fs.writeFileSync(path.resolve(process.env.QUARTET_MORE_CHARTS_OUT), bytes);
+    if(process.env.OFFICEHYDRA_MORE_CHARTS_OUT) fs.writeFileSync(path.resolve(process.env.OFFICEHYDRA_MORE_CHARTS_OUT), bytes);
     const parts = unzipParts(bytes);
     assert.match(parts["xl/charts/chart1.xml"], /<c:scatterChart>/);
     assert.match(parts["xl/charts/chart2.xml"], /<c:doughnutChart>/);

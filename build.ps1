@@ -1,4 +1,4 @@
-# Builds Quartet Office from this checkout on Windows, without code signing.
+# Builds OfficeHydra from this checkout on Windows, without code signing.
 #
 # Double-click build.cmd rather than this file. The .cmd wrapper bypasses the
 # PowerShell execution policy for this one process and keeps the console open
@@ -114,7 +114,7 @@ try {
     Stop-Build "This builder is for Windows only."
   }
 
-  Write-Host "Quartet Office - local source build"
+  Write-Host "OfficeHydra - local source build"
   Write-Host "Project: $Root"
   Write-Host "Nothing will be signed, published or installed system-wide."
 
@@ -134,9 +134,9 @@ try {
   Invoke-Npm "Building the portable app" @("run", "package")
   Invoke-Npm "Building the installer" @("run", "installer")
 
-  $portable = Join-Path $Root "dist\office\Quartet Office.exe"
+  $portable = Join-Path $Root "dist\office\OfficeHydra.exe"
   $installerDir = Join-Path $Root "dist\installers\office"
-  $installer = Get-ChildItem -Path $installerDir -Filter "Quartet Office Setup *.exe" -File -ErrorAction SilentlyContinue |
+  $installer = Get-ChildItem -Path $installerDir -Filter "OfficeHydra Setup *.exe" -File -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
   if(-not (Test-Path $portable)){
@@ -156,7 +156,7 @@ try {
   Write-Host ""
   Write-Host "These files were built on this machine and have no downloaded-file"
   Write-Host "mark. They are still unsigned; antivirus or Smart App Control may warn."
-  Write-Host "Your documents live in %APPDATA%\Quartet Office, independent of this folder."
+  Write-Host "Your documents live in %APPDATA%\OfficeHydra, independent of this folder."
 
   $open = Read-Host "Open the build folder now? [Y/n]"
   if($open -notmatch "^[Nn]") {

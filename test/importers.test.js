@@ -230,8 +230,8 @@ test("the desktop bridge and the shell expose the one picker", () => {
   const preload = fs.readFileSync(path.join(ROOT, "desktop", "preload.js"), "utf8");
   const main = fs.readFileSync(path.join(ROOT, "desktop", "main.js"), "utf8");
   const page = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  assert.match(preload, /formats:\s*\{[\s\S]*?quartet:format-pick/);
-  assert.match(main, /quartet:format-pick/);
+  assert.match(preload, /formats:\s*\{[\s\S]*?officehydra:format-pick/);
+  assert.match(main, /officehydra:format-pick/);
   assert.match(main, /filters: extensions\.length/);
   assert.match(main, /total > 256 \* 1024 \* 1024/);
   ["docs-open-file", "sheets-open-file", "slides-open-file"].forEach(id => {

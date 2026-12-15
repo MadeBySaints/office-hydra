@@ -1,4 +1,4 @@
-/* Genuine save-as writers for the formats Quartet can import.
+/* Genuine save-as writers for the formats OfficeHydra can import.
    The module is deliberately DOM-free so node:test can exercise every writer:
    it reads the editor's HTML subset into a small block model, then serialises
    that model to OpenDocument, RTF, EPUB and the legacy binary formats. */
@@ -656,7 +656,7 @@
       { name: "content.xml", data: content },
       { name: "styles.xml", data: odtStyles(model, { pageWidth: 21, pageHeight: 29.7 }) },
       { name: "meta.xml", data: '<?xml version="1.0" encoding="UTF-8"?><office:document-meta ' + ODF_NS +
-        ' office:version="1.2"><office:meta><meta:generator>Quartet Office</meta:generator><dc:title>' +
+        ' office:version="1.2"><office:meta><meta:generator>OfficeHydra</meta:generator><dc:title>' +
         xml(model.title) + "</dc:title><meta:creation-date>" + nowIso() + "</meta:creation-date></office:meta></office:document-meta>" },
       { name: "settings.xml", data: '<?xml version="1.0" encoding="UTF-8"?><office:document-settings ' + ODF_NS +
         ' office:version="1.2"><office:settings/></office:document-settings>' },
@@ -926,7 +926,7 @@
     const images = [];
     const body = xhtmlBlocks(model.blocks, images);
     const title = model.title;
-    const uuid = "urn:uuid:quartet-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+    const uuid = "urn:uuid:officehydra-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
     const chapter = '<?xml version="1.0" encoding="UTF-8"?>' +
       '<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta charset="utf-8"/>' +
       "<title>" + xml(title) + '</title><link rel="stylesheet" type="text/css" href="../styles.css"/></head>' +
@@ -1260,7 +1260,7 @@
         ' office:version="1.2"><office:styles/><office:automatic-styles/><office:master-styles>' +
         '<style:master-page style:name="Default"/></office:master-styles></office:document-styles>' },
       { name: "meta.xml", data: '<?xml version="1.0" encoding="UTF-8"?><office:document-meta ' + ODF_NS +
-        ' office:version="1.2"><office:meta><meta:generator>Quartet Office</meta:generator></office:meta></office:document-meta>' },
+        ' office:version="1.2"><office:meta><meta:generator>OfficeHydra</meta:generator></office:meta></office:document-meta>' },
       { name: "META-INF/manifest.xml", data: manifestXml("application/vnd.oasis.opendocument.spreadsheet",
         [{ name: "content.xml", type: "text/xml" }, { name: "settings.xml", type: "text/xml" }, { name: "styles.xml", type: "text/xml" }, { name: "meta.xml", type: "text/xml" }]) }
     ]);
@@ -1479,7 +1479,7 @@
       { name: "styles.xml", data: '<?xml version="1.0" encoding="UTF-8"?><office:document-styles ' + ODF_NS +
         ' office:version="1.2">' + built.styles + "</office:document-styles>" },
       { name: "meta.xml", data: '<?xml version="1.0" encoding="UTF-8"?><office:document-meta ' + ODF_NS +
-        ' office:version="1.2"><office:meta><meta:generator>Quartet Office</meta:generator></office:meta></office:document-meta>' },
+        ' office:version="1.2"><office:meta><meta:generator>OfficeHydra</meta:generator></office:meta></office:document-meta>' },
       { name: "META-INF/manifest.xml", data: manifestXml("application/vnd.oasis.opendocument.presentation",
         [{ name: "content.xml", type: "text/xml" }, { name: "styles.xml", type: "text/xml" }, { name: "meta.xml", type: "text/xml" }]
           .concat(built.media.map(item => ({ name: "Pictures/" + item.name, type: item.mime })))) }
@@ -2097,7 +2097,7 @@
     ]));
     const currentUser = officeRecord(4086, concatBytes([
       biffU32(20), biffU32(0xE391C05F), biffU32(offset), biffU16(7), biffU16(0x03F4),
-      new Uint8Array([3, 0, 0, 0]), encoder.encode("Quartet"), biffU32(8)
+      new Uint8Array([3, 0, 0, 0]), encoder.encode("OfficeHydra"), biffU32(8)
     ]));
     const streams = [{ name: "PowerPoint Document", data: concatBytes(parts.concat([directory, edit])) },
       { name: "Current User", data: currentUser }];

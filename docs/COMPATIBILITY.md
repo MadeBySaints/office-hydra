@@ -1,6 +1,6 @@
 # Format support and remaining limits
 
-Verified against the December 2026 compatibility expansion. Quartet remains a
+Verified against the December 2026 compatibility expansion. OfficeHydra remains a
 small suite rather than a full LibreOffice implementation. Open extra formats
 through **Open file**; desktop file associations cover fewer formats.
 

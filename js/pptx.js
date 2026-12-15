@@ -246,12 +246,12 @@
       '"/></a:' + ["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4",
         "accent5", "accent6", "hlink", "folHlink"][i] + '>').join("");
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Quartet">' +
-      '<a:themeElements><a:clrScheme name="Quartet">' + clr + '</a:clrScheme>' +
-      '<a:fontScheme name="Quartet"><a:majorFont><a:latin typeface="Georgia"/><a:ea typeface=""/>' +
+      '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="OfficeHydra">' +
+      '<a:themeElements><a:clrScheme name="OfficeHydra">' + clr + '</a:clrScheme>' +
+      '<a:fontScheme name="OfficeHydra"><a:majorFont><a:latin typeface="Georgia"/><a:ea typeface=""/>' +
       '<a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Segoe UI"/>' +
       '<a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>' +
-      '<a:fmtScheme name="Quartet">' +
+      '<a:fmtScheme name="OfficeHydra">' +
       '<a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill>' +
       '<a:solidFill><a:schemeClr val="phClr"><a:tint val="50000"/></a:schemeClr></a:solidFill>' +
       '<a:solidFill><a:schemeClr val="phClr"><a:shade val="80000"/></a:schemeClr></a:solidFill></a:fillStyleLst>' +
@@ -444,8 +444,8 @@
         '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ' +
         'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" ' +
         'xmlns:dcmitype="http://purl.org/dc/dcmitype/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
-        '<dc:title>' + esc(options.name || "Quartet deck") + '</dc:title>' +
-        '<dc:creator>Quartet Office</dc:creator><cp:lastModifiedBy>Quartet Office</cp:lastModifiedBy>' +
+        '<dc:title>' + esc(options.name || "OfficeHydra deck") + '</dc:title>' +
+        '<dc:creator>OfficeHydra</dc:creator><cp:lastModifiedBy>OfficeHydra</cp:lastModifiedBy>' +
         '<dcterms:created xsi:type="dcterms:W3CDTF">' + now + '</dcterms:created>' +
         '<dcterms:modified xsi:type="dcterms:W3CDTF">' + now + '</dcterms:modified>' +
         '</cp:coreProperties>'
@@ -456,7 +456,7 @@
       data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" ' +
         'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">' +
-        '<Application>Quartet Office</Application><PresentationFormat>Widescreen</PresentationFormat>' +
+        '<Application>OfficeHydra</Application><PresentationFormat>Widescreen</PresentationFormat>' +
         '<Slides>' + slides.length + '</Slides><Notes>0</Notes><HiddenSlides>0</HiddenSlides>' +
         '<Company></Company><AppVersion>2.3</AppVersion></Properties>'
     });
@@ -790,7 +790,7 @@
         const info = shapeText(sp, theme);
         if(!info.text.trim()) return null;
         const shapeName = attr(tags(sp, "p:cNvPr")[0], "name");
-        /* Quartet writes its slide number as a plain text box, so recognise it
+        /* OfficeHydra writes its slide number as a plain text box, so recognise it
            and keep it out of the body on a round trip. */
         if(/slide number/i.test(shapeName) && /^\d+\s*\/\s*\d+$/.test(info.text.trim())){
           numbers = true;

@@ -1,9 +1,9 @@
 "use strict";
 
-/* Quartet Office desktop shell.
+/* OfficeHydra desktop shell.
 
    One process owns one window, and that window holds every program behind a
-   tab strip. Launching the shortcut while Quartet is already running forwards
+   tab strip. Launching the shortcut while OfficeHydra is already running forwards
    the request to the running process instead of starting a second copy. */
 
 const { app, BrowserWindow, Menu, ipcMain, protocol, shell, dialog, session, safeStorage } = require("electron");
@@ -22,14 +22,14 @@ const SURFACES = Object.keys(TABS);
 
 /* ---------------------------------------------------- packaged identity */
 
-const BUILD_NAME = app.isPackaged ? "Quartet Office" : "(dev)";
+const BUILD_NAME = app.isPackaged ? "OfficeHydra" : "(dev)";
 
-/* The installed app keeps one profile on purpose. QUARTET_USER_DATA exists so a
+/* The installed app keeps one profile on purpose. OFFICEHYDRA_USER_DATA exists so a
    test or a portable copy can run beside it without fighting the
    single-instance lock. */
-const PROFILE = process.env.QUARTET_USER_DATA
-  ? path.resolve(process.env.QUARTET_USER_DATA)
-  : path.join(app.getPath("appData"), "Quartet Office");
+const PROFILE = process.env.OFFICEHYDRA_USER_DATA
+  ? path.resolve(process.env.OFFICEHYDRA_USER_DATA)
+  : path.join(app.getPath("appData"), "OfficeHydra");
 app.setPath("userData", PROFILE);
 
 const smoke = process.argv.indexOf("--smoke") !== -1;
@@ -37,10 +37,10 @@ const restartSmoke = process.argv.indexOf("--smoke-connectors-restart") !== -1;
 const windows = new Map();
 
 /* ------------------------------------------------------------------ trust */
-/* The UI is served from quartet://app. A page anywhere else is not Quartet, so
+/* The UI is served from officehydra://app. A page anywhere else is not OfficeHydra, so
    it must never keep the preload bridge, ask for a permission or reach a
    handler that touches the profile, a document or a credential. */
-const APP_ORIGIN = "quartet://app/";
+const APP_ORIGIN = "officehydra://app/";
 const isAppUrl = url => String(url || "").indexOf(APP_ORIGIN) === 0;
 
 function openExternally(url){
@@ -68,7 +68,7 @@ function onCall(channel, fn){
    A smoke run uses a separate file and deletes it, so a test can never touch a
    real credential. */
 const CONNECTOR_FILE = path.join(PROFILE, smoke ? "connectors-smoke.json" : "connectors.json");
-const CONNECTOR_STORE = "quartet-connectors";
+const CONNECTOR_STORE = "officehydra-connectors";
 const CONNECTOR_STORE_VERSION = 2;
 
 /* The credential file is an envelope around an OS-encrypted payload. The OS
@@ -135,14 +135,14 @@ function writeConnectors(data){
   }
 }
 
-/* A packaged restart check: QUARTET_USER_DATA points at a scratch profile whose
+/* A packaged restart check: OFFICEHYDRA_USER_DATA points at a scratch profile whose
    connectors.json was seeded with plaintext before this process started. The
    first run must migrate it; the second must decrypt the file the first run
    left. Only the fake test token is asserted, and it is never printed. */
 function runConnectorRestartSmoke(){
   const out = { phase: "unknown", decrypted: false, encrypted: false, noToken: false };
-  if(!process.env.QUARTET_USER_DATA){
-    out.error = "QUARTET_USER_DATA is required for the connector restart check.";
+  if(!process.env.OFFICEHYDRA_USER_DATA){
+    out.error = "OFFICEHYDRA_USER_DATA is required for the connector restart check.";
     console.log("SMOKE_CONNECTORS_RESTART " + JSON.stringify(out));
     app.exit(1);
     return;
@@ -154,7 +154,7 @@ function runConnectorRestartSmoke(){
     try { wasEncrypted = JSON.parse(before).app === CONNECTOR_STORE; } catch(e){}
     const data = readConnectors();
     const raw = fs.readFileSync(CONNECTOR_FILE, "utf8");
-    const expected = String(process.env.QUARTET_SMOKE_CONNECTOR_TOKEN || "");
+    const expected = String(process.env.OFFICEHYDRA_SMOKE_CONNECTOR_TOKEN || "");
     out.phase = wasEncrypted ? "relaunch" : "migrate";
     out.decrypted = !!(data.discord && data.discord.token === expected);
     out.encrypted = raw.indexOf(CONNECTOR_STORE) !== -1;
@@ -176,8 +176,8 @@ function runConnectorChild(profile, token){
   return new Promise(resolve => {
     const args = app.isPackaged ? ["--smoke-connectors-restart"] : [ROOT, "--smoke-connectors-restart"];
     const env = Object.assign({}, process.env, {
-      QUARTET_USER_DATA: profile,
-      QUARTET_SMOKE_CONNECTOR_TOKEN: token
+      OFFICEHYDRA_USER_DATA: profile,
+      OFFICEHYDRA_SMOKE_CONNECTOR_TOKEN: token
     });
     delete env.NODE_OPTIONS;
     const child = spawn(process.execPath, args, { env, windowsHide: true });
@@ -255,7 +255,7 @@ const validFileId = id => /^[a-z0-9]{4,40}$/i.test(String(id || ""));
 
 /* A file passed by the shell (a double-click on an associated document) opens
    in the matching app. Paths are only accepted when they name a real file with
-   one of the three formats Quartet reads. */
+   one of the three formats OfficeHydra reads. */
 const ASSOCIATED_APPS = { ".docx": "docs", ".xlsx": "sheets", ".pptx": "slides" };
 let readAssociatedFile = null;
 
@@ -276,10 +276,10 @@ function deliverAssociatedFile(win, file){
     if(!readAssociatedFile || !win || win.isDestroyed()) return;
     readAssociatedFile(file).then(payload => {
       if(!payload || win.isDestroyed()) return;
-      win.webContents.send("quartet:open-associated", Object.assign({ ext: file.ext }, payload));
+      win.webContents.send("officehydra:open-associated", Object.assign({ ext: file.ext }, payload));
     }).catch(() => {
       if(!win.isDestroyed()){
-        win.webContents.send("quartet:open-associated", { ext: file.ext, ok: false, error: "That file could not be opened." });
+        win.webContents.send("officehydra:open-associated", { ext: file.ext, ok: false, error: "That file could not be opened." });
       }
     });
   };
@@ -290,12 +290,12 @@ function deliverAssociatedFile(win, file){
 /* ------------------------------------------------------------- protocol */
 
 protocol.registerSchemesAsPrivileged([{
-  scheme: "quartet",
+  scheme: "officehydra",
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
 }]);
 
 function serve(){
-  protocol.handle("quartet", async request => {
+  protocol.handle("officehydra", async request => {
     const result = await serveAsset(ROOT, request.url);
     const headers = result.type ? { "content-type": result.type } : {};
     return new Response(result.body, { status: result.status, headers: headers });
@@ -329,7 +329,7 @@ function createWindow(){
     minWidth: 900,
     minHeight: 560,
     show: false,
-    title: "Quartet Office",
+    title: "OfficeHydra",
     icon: iconFor(),
     backgroundColor: "#f3f4f7",
     autoHideMenuBar: true,
@@ -355,7 +355,7 @@ function createWindow(){
   });
   /* A link in a document must not navigate the app window: the window keeps its
      preload (and with it backups, photos, versions and connectors) only while it
-     is Quartet. Same-origin navigations still work. */
+     is OfficeHydra. Same-origin navigations still work. */
   const stayInApp = (event, url) => {
     if(isAppUrl(url)) return;
     event.preventDefault();
@@ -364,7 +364,7 @@ function createWindow(){
   win.webContents.on("will-navigate", stayInApp);
   win.webContents.on("will-redirect", stayInApp);
 
-  win.loadURL("quartet://app/index.html");
+  win.loadURL("officehydra://app/index.html");
   return win;
 }
 
@@ -380,7 +380,7 @@ function openPresenter(){
     minWidth: 720,
     minHeight: 520,
     show: false,
-    title: "Quartet Presenter",
+    title: "OfficeHydra Presenter",
     backgroundColor: "#0b0e16",
     autoHideMenuBar: true,
     webPreferences: {
@@ -402,7 +402,7 @@ function openPresenter(){
     event.preventDefault();
     openExternally(url);
   });
-  win.loadURL("quartet://app/presenter.html");
+  win.loadURL("officehydra://app/presenter.html");
   if(!smoke) win.show();
   return win;
 }
@@ -413,7 +413,7 @@ function showApp(appName, fileId){
   const win = createWindow();
   const send = () => {
     if(win.isDestroyed()) return;
-    win.webContents.send("quartet:go-app", { app: appName, fileId: fileId || null });
+    win.webContents.send("officehydra:go-app", { app: appName, fileId: fileId || null });
   };
   if(win.webContents.isLoading()) win.webContents.once("did-finish-load", send);
   else send();
@@ -425,7 +425,7 @@ function showApp(appName, fileId){
 
 function buildMenu(){
   const appMenu = {
-    label: "Quartet",
+    label: "OfficeHydra",
     submenu: SURFACES.map((name, i) => ({
       label: TABS[name],
       accelerator: "CmdOrCtrl+" + (i + 1),
@@ -501,9 +501,9 @@ async function runSmoke(win){
       var probe = { app: window.App ? "loaded" : "missing", desktop: false, store: false, apps: "", active: "", tabs: 0, selected: "" };
       try { probe.desktop = !!(window.desktop && window.desktop.isDesktop); } catch(e){ probe.desktop = String(e); }
       try {
-        localStorage.setItem("quartet.__smoke", "1");
-        probe.store = localStorage.getItem("quartet.__smoke") === "1";
-        localStorage.removeItem("quartet.__smoke");
+        localStorage.setItem("officehydra.__smoke", "1");
+        probe.store = localStorage.getItem("officehydra.__smoke") === "1";
+        localStorage.removeItem("officehydra.__smoke");
       } catch(e){ probe.store = String(e); }
       if(window.App){
         probe.apps = Object.keys(App.apps).sort().join(",");
@@ -707,7 +707,7 @@ async function runSmoke(win){
         dirty.indexOf('href="https://example.com"') !== -1 && dirty.indexOf('href="#target"') !== -1;
 
       var doc = App.Files.create("doc", "__smoke docs", { html:
-        '<p>cat category API api</p><p><a id="web" href="https://example.com/quartet">web</a> ' +
+        '<p>cat category API api</p><p><a id="web" href="https://example.com/officehydra">web</a> ' +
         '<a id="anchor2" href="#target">anchor</a> <a id="file" href="file:///C:/secret.txt">file</a></p>' +
         '<p id="target">target</p>' +
         '<table><tbody><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></tbody></table>' +
@@ -724,7 +724,7 @@ async function runSmoke(win){
       var fileLink = document.getElementById("file");
       if(fileLink) fileLink.click();
       out.fileMessage = (document.getElementById("toast").textContent || "").indexOf("not safe") !== -1;
-      var ext = await window.desktop.openExternal("https://example.com/quartet");
+      var ext = await window.desktop.openExternal("https://example.com/officehydra");
       out.openExternal = !!(ext && ext.ok === true && ext.opened === false);
 
       var canvas = document.createElement("canvas");
@@ -945,7 +945,7 @@ async function runSmoke(win){
       var list = await App.backup.list();
       out.backupOk = !!(saved && saved.ok);
       out.backupCount = list.length;
-      out.backupName = list.length ? /^quartet-.*\.json$/.test(list[0].name) : false;
+      out.backupName = list.length ? /^officehydra-.*\.json$/.test(list[0].name) : false;
       for(var i = 0; i < 8; i++) await App.backup.now();
       out.backupKept = (await App.backup.list()).length;
       return out;
@@ -1185,7 +1185,7 @@ async function runSmoke(win){
       for(var i = 0; i < 11; i++){
         var id = "pretain" + i;
         ids.push(id);
-        last = await api.save(id, { app:"quartet-photo", name:"Retention " + i,
+        last = await api.save(id, { app:"officehydra-photo", name:"Retention " + i,
           w:8, h:8, canvas:{ objects:[] }, savedAt: Date.now() + i });
       }
       var afterEleven = await api.list();
@@ -1193,7 +1193,7 @@ async function runSmoke(win){
       out.countAfterEleven = afterEleven.filter(function(p){ return ids.indexOf(p.id) >= 0; }).length;
       var pinned = await api.pin(ids[0], true);
       out.pinned = !!(pinned && pinned.ok && pinned.pinned);
-      var pinnedLast = await api.save(ids[1], { app:"quartet-photo", name:"Retention 1",
+      var pinnedLast = await api.save(ids[1], { app:"officehydra-photo", name:"Retention 1",
         w:8, h:8, canvas:{ objects:[] }, savedAt: Date.now() + 20 });
       out.pinnedSafe = !!pinnedLast && !pinnedLast.prune.some(function(p){ return p.id === ids[0]; });
       var pruned = await api.prune((pinnedLast && pinnedLast.prune || []).map(function(p){ return p.id; }));
@@ -1208,7 +1208,7 @@ async function runSmoke(win){
   }
   console.log("SMOKE_PHOTO_RETENTION " + JSON.stringify(retention));
 
-  if(process.env.QUARTET_PHOTO_PERF){
+  if(process.env.OFFICEHYDRA_PHOTO_PERF){
     let perf = null;
     try {
       perf = await win.webContents.executeJavaScript(`(async function(){
@@ -1303,7 +1303,7 @@ async function runSmoke(win){
       var wait = function(ms){ return new Promise(function(done){ setTimeout(done, ms); }); };
 
       Storage.prototype.setItem = function(key, value){
-        if(String(key).indexOf("quartet.file.") === 0){
+        if(String(key).indexOf("officehydra.file.") === 0){
           throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
         }
         return native.apply(this, arguments);
@@ -1426,7 +1426,7 @@ async function runSmoke(win){
       out.width = fill ? parseInt(fill.style.width, 10) || 0 : 0;
       out.largest = document.querySelectorAll("#bs-largest .bs-largest-row").length >= 1;
 
-      var key = "quartet.__smoke.fill";
+      var key = "officehydra.__smoke.fill";
       var big = "x".repeat(Math.floor(App.storageBudget * 0.82 / 2));
       var wrote = true;
       try { localStorage.setItem(key, big); } catch(e){ wrote = false; }
@@ -1438,7 +1438,7 @@ async function runSmoke(win){
       var bytes = 0;
       for(var i = 0; i < localStorage.length; i++){
         var k = localStorage.key(i);
-        if(k && k.indexOf("quartet.") === 0) bytes += (k.length + (localStorage.getItem(k) || "").length) * 2;
+        if(k && k.indexOf("officehydra.") === 0) bytes += (k.length + (localStorage.getItem(k) || "").length) * 2;
       }
       out.sumMatch = !!text && text.textContent.indexOf((bytes / 1048576).toFixed(1) + " MB") === 0;
 
@@ -1458,12 +1458,12 @@ async function runSmoke(win){
   /* The asset protocol must serve the app and refuse every escape attempt. */
   let containment = null;
   try {
-    const status = async pathname => (await serveAsset(ROOT, "quartet://app" + pathname)).status;
+    const status = async pathname => (await serveAsset(ROOT, "officehydra://app" + pathname)).status;
     containment = {
       asset: await status("/js/theme-boot.js"),
-      encoded: await status("/%2e%2e/Quartet%20Office-evil/x"),
-      encodedBackslash: await status("/%2e%2e%5cQuartet%20Office-evil%5cx"),
-      plain: await status("/../Quartet%20Office-evil/x"),
+      encoded: await status("/%2e%2e/OfficeHydra%20Office-evil/x"),
+      encodedBackslash: await status("/%2e%2e%5cOfficeHydra%20Office-evil%5cx"),
+      plain: await status("/../OfficeHydra%20Office-evil/x"),
       missing: await status("/not-here.txt")
     };
   } catch(e){
@@ -1471,13 +1471,13 @@ async function runSmoke(win){
   }
   console.log("SMOKE_CONTAIN " + JSON.stringify(containment));
 
-  /* The app window must not be navigable away from quartet://app. */
+  /* The app window must not be navigable away from officehydra://app. */
   let guard = null;
   try {
     guard = await win.webContents.executeJavaScript(`(async function(){
       var out = {};
       var before = location.href;
-      try { location.href = "https://example.com/quartet-smoke"; } catch(e){}
+      try { location.href = "https://example.com/officehydra-smoke"; } catch(e){}
       await new Promise(function(done){ setTimeout(done, 800); });
       out.stayed = location.href === before;
       out.scheme = location.protocol;
@@ -1746,7 +1746,7 @@ async function runSmoke(win){
     quota.warn === true && quota.pct >= 80 && quota.warnCleared === true && quota.widthAfter < 80 &&
     !!containment && containment.asset === 200 && containment.missing === 404 &&
     containment.encoded === 403 && containment.encodedBackslash === 403 && containment.plain === 403 &&
-    !!guard && guard.stayed === true && guard.scheme === "quartet:" && guard.ui === true &&
+    !!guard && guard.stayed === true && guard.scheme === "officehydra:" && guard.ui === true &&
     guard.bridge === true && guard.require === "undefined" && guard.ipc === true &&
     !!csp && csp.meta === true && Array.isArray(csp.before) && csp.before.length === 0 &&
     csp.inlineBlocked === true && csp.after.length === csp.before.length + 1 &&
@@ -1880,7 +1880,7 @@ async function runSmoke(win){
 /* One process owns the shared profile. A second launch hands its arguments to
    the running process, which switches to the requested tab. */
 if(!app.requestSingleInstanceLock()){
-  if(smoke) console.log("SMOKE_LOCKED another Quartet window owns the app");
+  if(smoke) console.log("SMOKE_LOCKED another OfficeHydra window owns the app");
   app.quit();
 } else {
   if(smoke) console.log("SMOKE_START profile=" + app.getPath("userData"));
@@ -1900,7 +1900,7 @@ if(!app.requestSingleInstanceLock()){
        never opens the Connectors tab. */
     readConnectors();
 
-    /* Quartet needs no camera, microphone, location, notifications or USB. A
+    /* OfficeHydra needs no camera, microphone, location, notifications or USB. A
        pasted document therefore cannot ask for them either. The one exception
        is writing an image to the clipboard from the Photos editor. */
     const allowedPermissions = ["clipboard-sanitized-write"];
@@ -1911,7 +1911,7 @@ if(!app.requestSingleInstanceLock()){
       return allowedPermissions.indexOf(permission) !== -1;
     });
 
-    ipcMain.on("quartet:open-app", (event, payload) => {
+    ipcMain.on("officehydra:open-app", (event, payload) => {
       if(!fromApp(event)) return;
       const data = payload || {};
       if(!TABS[data.app]) return;
@@ -1921,15 +1921,15 @@ if(!app.requestSingleInstanceLock()){
     /* Automatic backups live on disk, not in localStorage: the renderer's store
        is only a few megabytes and already holds the documents themselves. */
     const backupDir = path.join(app.getPath("userData"), "backups");
-    const validBackup = name => /^quartet-[0-9TZ:.\-]+\.json$/.test(String(name || "")) && String(name).indexOf("..") === -1;
+    const validBackup = name => /^officehydra-[0-9TZ:.\-]+\.json$/.test(String(name || "")) && String(name).indexOf("..") === -1;
 
-    onCall("quartet:backup-save", (event, payload) => {
+    onCall("officehydra:backup-save", (event, payload) => {
       try {
         fs.mkdirSync(backupDir, { recursive: true });
         const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-        let name = "quartet-" + stamp + ".json";
+        let name = "officehydra-" + stamp + ".json";
         for(let n = 1; fs.existsSync(path.join(backupDir, name)); n++){
-          name = "quartet-" + stamp + "-" + n + ".json";
+          name = "officehydra-" + stamp + "-" + n + ".json";
         }
         fs.writeFileSync(path.join(backupDir, name), JSON.stringify(payload || {}, null, 2), "utf8");
         const kept = fs.readdirSync(backupDir).filter(validBackup).sort();
@@ -1942,7 +1942,7 @@ if(!app.requestSingleInstanceLock()){
       }
     });
 
-    onCall("quartet:backup-list", () => {
+    onCall("officehydra:backup-list", () => {
       try {
         return fs.readdirSync(backupDir).filter(validBackup).map(name => {
           const st = fs.statSync(path.join(backupDir, name));
@@ -1951,8 +1951,8 @@ if(!app.requestSingleInstanceLock()){
       } catch(e){ return []; }
     });
 
-    onCall("quartet:backup-read", (event, name) => {
-      if(!validBackup(name)) throw new Error("Not a Quartet backup name.");
+    onCall("officehydra:backup-read", (event, name) => {
+      if(!validBackup(name)) throw new Error("Not an OfficeHydra backup name.");
       return fs.readFileSync(path.join(backupDir, String(name)), "utf8");
     });
 
@@ -1979,7 +1979,7 @@ if(!app.requestSingleInstanceLock()){
       } catch(e){ return []; }
     }
 
-    onCall("quartet:photo-save", (event, payload) => {
+    onCall("officehydra:photo-save", (event, payload) => {
       const data = payload || {};
       const id = String(data.id || "");
       if(!validPhotoId(id)) return { ok: false, error: "bad photo id" };
@@ -2006,9 +2006,9 @@ if(!app.requestSingleInstanceLock()){
       }
     });
 
-    onCall("quartet:photo-list", () => photoList());
+    onCall("officehydra:photo-list", () => photoList());
 
-    onCall("quartet:photo-prune", (event, ids) => {
+    onCall("officehydra:photo-prune", (event, ids) => {
       const wanted = Array.isArray(ids) ? ids.map(String) : [];
       const pinned = new Set(photoList().filter(item => item.pinned).map(item => item.id));
       let removed = 0;
@@ -2020,7 +2020,7 @@ if(!app.requestSingleInstanceLock()){
       return { ok: true, removed };
     });
 
-    onCall("quartet:photo-pin", (event, id, pinned) => {
+    onCall("officehydra:photo-pin", (event, id, pinned) => {
       if(!validPhotoId(id)) return { ok: false };
       try {
         const meta = JSON.parse(fs.readFileSync(photoMetaFile(id), "utf8"));
@@ -2030,12 +2030,12 @@ if(!app.requestSingleInstanceLock()){
       } catch(e){ return { ok: false }; }
     });
 
-    onCall("quartet:photo-read", (event, id) => {
+    onCall("officehydra:photo-read", (event, id) => {
       if(!validPhotoId(id)) throw new Error("Not a photo project id.");
       return fs.readFileSync(path.join(photoDir, String(id) + ".json"), "utf8");
     });
 
-    onCall("quartet:photo-remove", (event, id) => {
+    onCall("officehydra:photo-remove", (event, id) => {
       if(!validPhotoId(id)) return { ok: false };
       try { fs.unlinkSync(path.join(photoDir, String(id) + ".json")); } catch(e){}
       try { fs.unlinkSync(photoMetaFile(id)); } catch(e){}
@@ -2053,13 +2053,13 @@ if(!app.requestSingleInstanceLock()){
         'padding:0 0.5in;text-align:' + (align || "left") + ';">' + safe + '</div>';
     }
 
-    onCall("quartet:pdf-save", async (event, payload) => {
+    onCall("officehydra:pdf-save", async (event, payload) => {
       const data = payload && typeof payload === "object" ? payload : {};
       const html = String(data.html || "");
       if(!html) return { ok: false, error: "Nothing to print." };
 
       const owner = BrowserWindow.fromWebContents(event.sender);
-      const name = String(data.name || "Quartet document").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80);
+      const name = String(data.name || "OfficeHydra document").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 80);
       const saveOptions = {
         title: "Save as PDF",
         defaultPath: path.join(app.getPath("documents"), name + ".pdf"),
@@ -2070,7 +2070,7 @@ if(!app.requestSingleInstanceLock()){
         : await dialog.showSaveDialog(saveOptions);
       if(save.canceled || !save.filePath) return { ok: false, canceled: true };
 
-      const temp = path.join(app.getPath("temp"), "quartet-print-" + process.pid + "-" + Date.now() + ".html");
+      const temp = path.join(app.getPath("temp"), "officehydra-print-" + process.pid + "-" + Date.now() + ".html");
       let printWin = null;
       try {
         await fs.promises.writeFile(temp, html, "utf8");
@@ -2256,7 +2256,7 @@ if(!app.requestSingleInstanceLock()){
 
     /* A link in a document asks for a browser, never a navigation of this
        window. The renderer cannot name a file or a local path here. */
-    onCall("quartet:open-external", (event, url) => {
+    onCall("officehydra:open-external", (event, url) => {
       const target = String(url || "").trim();
       if(!/^(https?:\/\/[^\s]+|mailto:[^\s]+)$/i.test(target)) return { ok: false, error: "Only web and email links can be opened." };
       if(!smoke){
@@ -2265,18 +2265,18 @@ if(!app.requestSingleInstanceLock()){
       return { ok: true, opened: !smoke };
     });
 
-    onCall("quartet:presenter-open", () => {
+    onCall("officehydra:presenter-open", () => {
       try { openPresenter(); return { ok: true }; }
       catch(e){ return { ok: false, error: "The presenter window could not be opened." }; }
     });
 
-    onCall("quartet:presenter-close", () => {
+    onCall("officehydra:presenter-close", () => {
       const win = windows.get("presenter");
       if(win && !win.isDestroyed()) win.close();
       return { ok: true };
     });
 
-    onCall("quartet:xlsx-pick", async event => {
+    onCall("officehydra:xlsx-pick", async event => {
       const owner = BrowserWindow.fromWebContents(event.sender);
       const openOptions = {
         title: "Open a workbook",
@@ -2294,7 +2294,7 @@ if(!app.requestSingleInstanceLock()){
     /* Same container helper as XLSX: expand the ZIP and hand the renderer the
        presentation and slide XML it parses, plus supported media as data URLs.
        Nothing outside the deck's own parts is read. */
-    onCall("quartet:pptx-pick", async event => {
+    onCall("officehydra:pptx-pick", async event => {
       const owner = BrowserWindow.fromWebContents(event.sender);
       const openOptions = {
         title: "Open a PowerPoint deck",
@@ -2330,7 +2330,7 @@ if(!app.requestSingleInstanceLock()){
       return { count: Math.max(1, count), width: width, height: height };
     }
 
-    onCall("quartet:pdf-import", async event => {
+    onCall("officehydra:pdf-import", async event => {
       const owner = BrowserWindow.fromWebContents(event.sender);
       const openOptions = {
         title: "Import PDF pages as slides",
@@ -2390,7 +2390,7 @@ if(!app.requestSingleInstanceLock()){
     /* ------------------------------------------------------ DOCX reading */
     /* The renderer cannot inflate a ZIP, so the shell expands the chosen Word
        document and sends only its XML parts plus supported pictures. */
-    onCall("quartet:docx-pick", async event => {
+    onCall("officehydra:docx-pick", async event => {
       const owner = BrowserWindow.fromWebContents(event.sender);
       const openOptions = {
         title: "Open a Word document",
@@ -2409,7 +2409,7 @@ if(!app.requestSingleInstanceLock()){
        the chosen file: a ZIP comes back as named entries, anything else as
        bytes. The parser lives in the renderer (js/importers.js and its format
        modules), so the main process never grows a format or a converter. */
-    onCall("quartet:format-pick", async (event, payload) => {
+    onCall("officehydra:format-pick", async (event, payload) => {
       const owner = BrowserWindow.fromWebContents(event.sender);
       const asked = payload && typeof payload === "object" ? payload : {};
       const extensions = (Array.isArray(asked.extensions) ? asked.extensions : [])
@@ -2468,7 +2468,7 @@ if(!app.requestSingleInstanceLock()){
       } catch(e){ return []; }
     }
 
-    onCall("quartet:version-save", (event, payload) => {
+    onCall("officehydra:version-save", (event, payload) => {
       const data = payload && typeof payload === "object" ? payload : {};
       const id = String(data.id || "");
       if(!validFileId(id)) return { ok: false, error: "bad file id" };
@@ -2487,9 +2487,9 @@ if(!app.requestSingleInstanceLock()){
       }
     });
 
-    onCall("quartet:version-list", (event, id) => versionFiles(id));
+    onCall("officehydra:version-list", (event, id) => versionFiles(id));
 
-    onCall("quartet:version-read", (event, payload) => {
+    onCall("officehydra:version-read", (event, payload) => {
       const data = payload && typeof payload === "object" ? payload : {};
       const id = String(data.id || "");
       const name = String(data.name || "");
@@ -2498,7 +2498,7 @@ if(!app.requestSingleInstanceLock()){
     });
 
     /* ------------------------------------------------ connectors (BYOC) */
-    /* The only outbound network path in Quartet. The renderer asks for named
+    /* The only outbound network path in OfficeHydra. The renderer asks for named
        verbs; the secret stays here and is never sent back over the bridge.
        Only Discord's API and a saved webhook URL are ever fetched. */
     const DISCORD = "https://discord.com/api/v10";
@@ -2557,9 +2557,9 @@ if(!app.requestSingleInstanceLock()){
       }
     }
 
-    onCall("quartet:connector-read", () => discordPublic());
+    onCall("officehydra:connector-read", () => discordPublic());
 
-    onCall("quartet:connector-save", (event, payload) => {
+    onCall("officehydra:connector-save", (event, payload) => {
       const data = payload && typeof payload === "object" ? payload : {};
       const mode = data.mode === "webhook" ? "webhook" : "bot";
       const all = readConnectors();
@@ -2591,7 +2591,7 @@ if(!app.requestSingleInstanceLock()){
       return discordPublic();
     });
 
-    onCall("quartet:connector-clear", () => {
+    onCall("officehydra:connector-clear", () => {
       const all = readConnectors();
       delete all.discord;
       try { writeConnectors(all); }
@@ -2599,7 +2599,7 @@ if(!app.requestSingleInstanceLock()){
       return { ok: true };
     });
 
-    onCall("quartet:discord-verify", async () => {
+    onCall("officehydra:discord-verify", async () => {
       const d = discordSaved();
       if(!d) return { ok: false, error: "No Discord credential saved." };
 
@@ -2617,7 +2617,7 @@ if(!app.requestSingleInstanceLock()){
       return { ok: true, name: (res.body && res.body.username) || "bot", id: (res.body && res.body.id) || "" };
     });
 
-    onCall("quartet:discord-guilds", async () => {
+    onCall("officehydra:discord-guilds", async () => {
       const d = discordSaved();
       const token = d && d.mode === "bot" ? cleanToken(d.token) : "";
       if(!token) return { ok: false, error: "Save a bot token first." };
@@ -2626,7 +2626,7 @@ if(!app.requestSingleInstanceLock()){
       return { ok: true, guilds: (res.body || []).map(g => ({ id: String(g.id), name: String(g.name) })) };
     });
 
-    onCall("quartet:discord-channels", async (event, guildId) => {
+    onCall("officehydra:discord-channels", async (event, guildId) => {
       const id = String(guildId || "");
       if(!/^\d{5,25}$/.test(id)) return { ok: false, error: "Pick a server first." };
       const d = discordSaved();
@@ -2641,7 +2641,7 @@ if(!app.requestSingleInstanceLock()){
       return { ok: true, channels };
     });
 
-    onCall("quartet:discord-send", async (event, payload) => {
+    onCall("officehydra:discord-send", async (event, payload) => {
       const data = payload && typeof payload === "object" ? payload : {};
       const content = String(data.content || "").trim().slice(0, 1900);
       if(!content) return { ok: false, error: "Type a message first." };
@@ -2649,7 +2649,7 @@ if(!app.requestSingleInstanceLock()){
       const d = discordSaved();
       if(!d) return { ok: false, error: "No Discord credential saved." };
 
-      /* Webhooks may not ping anyone from a Quartet message. */
+      /* Webhooks may not ping anyone from an OfficeHydra message. */
       const body = JSON.stringify({ content, allowed_mentions: { parse: [] } });
 
       if(d.mode === "webhook"){
@@ -2730,7 +2730,7 @@ if(!app.requestSingleInstanceLock()){
           }]
         };
       }
-      return { text: message, source: "Quartet Office" };
+      return { text: message, source: "OfficeHydra" };
     }
 
     async function hookPost(text){
@@ -2757,9 +2757,9 @@ if(!app.requestSingleInstanceLock()){
       }
     }
 
-    onCall("quartet:webhook-read", () => hookPublic());
+    onCall("officehydra:webhook-read", () => hookPublic());
 
-    onCall("quartet:webhook-save", (event, payload) => {
+    onCall("officehydra:webhook-save", (event, payload) => {
       const data = payload && typeof payload === "object" ? payload : {};
       const all = readConnectors();
       const current = all.webhook && typeof all.webhook === "object" ? all.webhook : {};
@@ -2774,7 +2774,7 @@ if(!app.requestSingleInstanceLock()){
       return hookPublic();
     });
 
-    onCall("quartet:webhook-clear", () => {
+    onCall("officehydra:webhook-clear", () => {
       const all = readConnectors();
       delete all.webhook;
       try { writeConnectors(all); }
@@ -2782,9 +2782,9 @@ if(!app.requestSingleInstanceLock()){
       return { ok: true };
     });
 
-    onCall("quartet:webhook-verify", () => hookPost("Quartet Office is connected."));
+    onCall("officehydra:webhook-verify", () => hookPost("OfficeHydra is connected."));
 
-    onCall("quartet:webhook-send", (event, payload) => {
+    onCall("officehydra:webhook-send", (event, payload) => {
       const data = payload && typeof payload === "object" ? payload : {};
       const content = String(data.content || "").trim();
       if(!content) return { ok: false, error: "Type a message first." };
@@ -2792,7 +2792,7 @@ if(!app.requestSingleInstanceLock()){
     });
 
     /* -------------------------------------------------------- email (BYOC) */
-    /* SMTP with node's own net/tls, no dependency and no relay: Quartet opens
+    /* SMTP with node's own net/tls, no dependency and no relay: OfficeHydra opens
        the connection itself with credentials the user saved in this profile.
        The password never crosses the bridge. */
     function mailSaved(){
@@ -2912,8 +2912,8 @@ if(!app.requestSingleInstanceLock()){
             : net.connect({ host: cfg.host, port: cfg.port }));
 
           expect(await next(), [220], "The mail server did not greet us");
-          let ehlo = await cmd("EHLO quartet.local");
-          if(ehlo.code !== 250) ehlo = await cmd("HELO quartet.local");
+          let ehlo = await cmd("EHLO officehydra.local");
+          if(ehlo.code !== 250) ehlo = await cmd("HELO officehydra.local");
           expect(ehlo, [250], "The mail server refused the connection");
 
           if(cfg.security === "starttls"){
@@ -2923,7 +2923,7 @@ if(!app.requestSingleInstanceLock()){
             expect(await cmd("STARTTLS"), [220], "STARTTLS was refused");
             unbind();
             bind(tls.connect({ socket, servername: cfg.host }));
-            expect(await cmd("EHLO quartet.local"), [250], "The encrypted session was refused");
+            expect(await cmd("EHLO officehydra.local"), [250], "The encrypted session was refused");
           }
 
           if(cfg.user){
@@ -2973,14 +2973,14 @@ if(!app.requestSingleInstanceLock()){
         "MIME-Version: 1.0",
         "Content-Type: text/plain; charset=UTF-8",
         "Content-Transfer-Encoding: base64",
-        "X-Mailer: Quartet Office"
+        "X-Mailer: OfficeHydra"
       ];
       return headers.join("\r\n") + "\r\n\r\n" + wrapped(Buffer.from(body, "utf8").toString("base64"));
     }
 
-    onCall("quartet:mail-read", () => mailPublic());
+    onCall("officehydra:mail-read", () => mailPublic());
 
-    onCall("quartet:mail-save", (event, payload) => {
+    onCall("officehydra:mail-save", (event, payload) => {
       const data = payload && typeof payload === "object" ? payload : {};
       const all = readConnectors();
       const current = all.mail && typeof all.mail === "object" ? all.mail : {};
@@ -3004,7 +3004,7 @@ if(!app.requestSingleInstanceLock()){
       return mailPublic();
     });
 
-    onCall("quartet:mail-clear", () => {
+    onCall("officehydra:mail-clear", () => {
       const all = readConnectors();
       delete all.mail;
       try { writeConnectors(all); }
@@ -3012,13 +3012,13 @@ if(!app.requestSingleInstanceLock()){
       return { ok: true };
     });
 
-    onCall("quartet:mail-verify", () => {
+    onCall("officehydra:mail-verify", () => {
       const cfg = mailSaved();
       if(!cfg) return { ok: false, error: "No mail account saved." };
       return smtpSession(cfg, null);
     });
 
-    onCall("quartet:mail-send", (event, payload) => {
+    onCall("officehydra:mail-send", (event, payload) => {
       const data = payload && typeof payload === "object" ? payload : {};
       const cfg = mailSaved();
       if(!cfg) return { ok: false, error: "No mail account saved." };

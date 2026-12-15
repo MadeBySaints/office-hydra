@@ -1,10 +1,10 @@
 "use strict";
 
-/* One app, one build. Quartet Office holds Docs, Sheets, Slides, Photos and the
+/* One app, one build. OfficeHydra holds Docs, Sheets, Slides, Photos and the
    Connectors view behind one tab strip, so the portable and installer targets
    have nothing left to keep in step per program. */
 
-const APP = { key: "office", name: "Quartet Office" };
+const APP = { key: "office", name: "OfficeHydra" };
 
 const FILES = [
   "index.html",
@@ -30,9 +30,9 @@ const FILES = [
    Windows can name it separately, and every command points at the same exe,
    which opens the matching tab. */
 const ASSOCIATIONS = [
-  { ext: "docx", progId: "Quartet.Docs.Document" },
-  { ext: "xlsx", progId: "Quartet.Sheets.Workbook" },
-  { ext: "pptx", progId: "Quartet.Slides.Presentation" }
+  { ext: "docx", progId: "OfficeHydra.Docs.Document" },
+  { ext: "xlsx", progId: "OfficeHydra.Sheets.Workbook" },
+  { ext: "pptx", progId: "OfficeHydra.Slides.Presentation" }
 ];
 
 module.exports = { APP, FILES, ASSOCIATIONS };

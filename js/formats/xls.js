@@ -242,7 +242,7 @@
     }
 
     /* BIFF8 stores a formula as RPN tokens (rgce), not as source text. Decode
-       the tokens Quartet's formula engine can represent; an unknown token or
+       the tokens OfficeHydra's formula engine can represent; an unknown token or
        function returns null, and the caller keeps the cached value instead of
        inventing a formula. */
     function formulaTextAt(at, length){

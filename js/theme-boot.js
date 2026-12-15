@@ -6,7 +6,7 @@
 (function(){
   "use strict";
   try {
-    var pref = JSON.parse(localStorage.getItem("quartet.theme") || '"system"');
+    var pref = JSON.parse(localStorage.getItem("officehydra.theme") || '"system"');
     var dark = pref === "dark" || (pref !== "light" &&
       window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";

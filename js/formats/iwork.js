@@ -5,7 +5,7 @@
      iWork '09 and earlier stored the document as XML (index.xml for Pages and
      Numbers, index.apxl for Keynote). Pages 5 / Numbers 3 / Keynote 6 (2013
      onwards) store Snappy-framed protobuf in Index/*.iwa and usually keep a
-     rendered preview PDF next to it. Quartet reads the XML text and, for the
+     rendered preview PDF next to it. OfficeHydra reads the XML text and, for the
      newer format, the preview PDF. It never guesses at the unpublished IWA
      schema. */
 
@@ -102,7 +102,7 @@
   function pageHtml(result){
     const all = result.pages.map(page => page.lines || []);
     const flat = all.reduce((list, lines) => list.concat(lines), []);
-    if(!flat.length) throw new Error("The embedded preview PDF has no text Quartet can read.");
+    if(!flat.length) throw new Error("The embedded preview PDF has no text OfficeHydra can read.");
     const sizes = flat.map(line => line.size).sort((a, b) => a - b);
     const median = sizes[Math.floor(sizes.length / 2)] || 11;
     let html = "";
@@ -171,7 +171,7 @@
         tables: [], builds: {}
       });
     });
-    if(!slides.length) throw new Error("That Keynote file has no slide text Quartet can read.");
+    if(!slides.length) throw new Error("That Keynote file has no slide text OfficeHydra can read.");
     return {
       accent: "#f2c35b", theme: "crown", index: 0, transition: "none", numbers: false,
       master: { bg: "", ink: "", font: "", title: 100, body: 100 },
@@ -182,11 +182,11 @@
   async function read(ctx){
     const ext = String((ctx && ctx.ext) || "").toLowerCase();
     const kind = KINDS[ext];
-    if(!kind) throw new Error("Quartet cannot open that iWork file.");
+    if(!kind) throw new Error("OfficeHydra cannot open that iWork file.");
 
     /* iWork '09 XML is the document itself, so it wins when both it and a
        QuickLook preview are present. The preview is the fallback for the
-       newer IWA packages, whose schema Quartet does not parse. */
+       newer IWA packages, whose schema OfficeHydra does not parse. */
     const xml = await indexXml(ctx);
     if(xml){
       if(!Odf || typeof Odf.parseXml !== "function") throw new Error("The iWork XML reader is not ready.");
@@ -194,7 +194,7 @@
         return { kind: "deck", preview: false, deck: legacyDeck(xml.text), label: labelOf(ctx.name) };
       }
       const parts = paragraphsOf(Odf.parseXml(xml.text));
-      if(!parts.length) throw new Error("That iWork file has no text Quartet can read.");
+      if(!parts.length) throw new Error("That iWork file has no text OfficeHydra can read.");
       if(kind.kind === "text"){
         return { kind: "text", preview: false, lines: parts.length,
           html: parts.map(text => "<p>" + esc(text) + "</p>").join(""), label: labelOf(ctx.name) };
@@ -225,7 +225,7 @@
       if(kind.kind === "sheet"){
         const built = sheetFromPreview(result);
         if(!built.tabs.some(tab => Object.keys(tab.cells).length)){
-          throw new Error("The preview PDF of that Numbers file has no text Quartet can read.");
+          throw new Error("The preview PDF of that Numbers file has no text OfficeHydra can read.");
         }
         return Object.assign({ kind: "sheet", preview: true, pages: result.pages.length,
           label: labelOf(ctx.name) }, built);

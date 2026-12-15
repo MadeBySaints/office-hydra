@@ -1,18 +1,18 @@
 name: Bug report
-description: Something in Quartet Office is broken or behaves unexpectedly.
+description: Something in OfficeHydra is broken or behaves unexpectedly.
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for testing Quartet Office. Please search existing issues first,
+        Thanks for testing OfficeHydra. Please search existing issues first,
         and **never paste a Discord token, webhook URL, SMTP password or private
         document contents** here.
   - type: input
     id: version
     attributes:
-      label: Quartet Office version
+      label: OfficeHydra version
       description: The version is shown on the Downloads page and in the app's release notes.
       placeholder: "3.1.0"
     validations:

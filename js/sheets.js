@@ -1791,7 +1791,7 @@
     return String(text || "").split(/\s+/).map(boxOf).filter(Boolean);
   }
 
-  /* A frozen pane is the sheetView's pane element. Quartet freezes the top row
+  /* A frozen pane is the sheetView's pane element. OfficeHydra freezes the top row
      and the first column, so any split on each axis maps to that flag. */
   function parseFreeze(xml){
     const m = /<pane\b([^>]*?)\/?>/.exec(xml);
@@ -1815,7 +1815,7 @@
     return out;
   }
 
-  /* cellIs greater/less/between and containsText map to the rules Quartet can
+  /* cellIs greater/less/between and containsText map to the rules OfficeHydra can
      edit. Anything else (data bars, icons, colour scales, formulas) is left
      out rather than guessed. */
   function parseRules(xml, dxfs){
@@ -2282,7 +2282,7 @@
 
   $("#sheets-import-xlsx").addEventListener("click", () => {
     const api = window.desktop && window.desktop.xlsx ? window.desktop.xlsx : null;
-    if(!api){ toast("Excel import needs the Quartet desktop app."); return; }
+    if(!api){ toast("Excel import needs the OfficeHydra desktop app."); return; }
     api.pick().then(res => {
       if(!res || !res.ok){
         if(res && !res.canceled) toast(res.error || "Could not read that workbook.");
@@ -2963,7 +2963,7 @@
     const rows = ROWS + (axis === "r" ? delta : 0);
     const cols = COLS + (axis === "c" ? delta : 0);
     if(rows < MIN_ROWS || cols < MIN_COLS) return toast("Keep at least " + MIN_ROWS + " rows and " + MIN_COLS + " columns.");
-    if(rows > MAX_ROWS || cols > MAX_COLS) return toast("That's the largest grid Quartet keeps.");
+    if(rows > MAX_ROWS || cols > MAX_COLS) return toast("That's the largest grid OfficeHydra keeps.");
 
     t.cells = remapRefs(t.cells, axis, at, delta, rows, cols);
     t.style = remapRefs(t.style, axis, at, delta, rows, cols);

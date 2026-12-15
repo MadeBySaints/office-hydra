@@ -160,7 +160,7 @@ test("an ODP keeps page order, title, body, notes, images and tables", () => {
   assert.deepEqual(out.slides[2].tables[0].cells[0], ["Item", "Total"]);
 });
 
-test("ODF formulas become Quartet formulas", () => {
+test("ODF formulas become OfficeHydra formulas", () => {
   assert.equal(Odf.translateFormula("of:=SUM([.B2:.B3])"), "SUM(B2:B3)");
   assert.equal(Odf.translateFormula("of:=[Sheet 1.A1]+[.$Total]"), "'Sheet 1'!A1+Total");
   assert.equal(Odf.translateFormula('of:=IF([.A1]>0;"yes";"no")'), 'IF(A1>0,"yes","no")');

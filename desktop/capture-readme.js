@@ -11,14 +11,14 @@ const { serveAsset } = require("./asset-path");
 
 const ROOT = path.join(__dirname, "..");
 const OUT = path.join(ROOT, "docs", "screenshots");
-const PROFILE = process.env.QUARTET_USER_DATA
-  ? path.resolve(process.env.QUARTET_USER_DATA)
-  : path.join(app.getPath("temp"), "quartet-readme-shots");
+const PROFILE = process.env.OFFICEHYDRA_USER_DATA
+  ? path.resolve(process.env.OFFICEHYDRA_USER_DATA)
+  : path.join(app.getPath("temp"), "officehydra-readme-shots");
 
 app.setPath("userData", PROFILE);
 
 protocol.registerSchemesAsPrivileged([{
-  scheme: "quartet",
+  scheme: "officehydra",
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
 }]);
 
@@ -28,7 +28,7 @@ app.whenReady().then(async () => {
   fs.mkdirSync(OUT, { recursive: true });
   fs.mkdirSync(PROFILE, { recursive: true });
 
-  protocol.handle("quartet", async request => {
+  protocol.handle("officehydra", async request => {
     const result = await serveAsset(ROOT, request.url);
     return new Response(result.body, {
       status: result.status,
@@ -38,26 +38,26 @@ app.whenReady().then(async () => {
 
   /* The renderer owns no Node, but its normal desktop bridge still expects
      these harmless answers during startup and photo autosave. */
-  ipcMain.handle("quartet:backup-save", () => ({ ok: true, name: "readme.json" }));
-  ipcMain.handle("quartet:backup-list", () => []);
-  ipcMain.handle("quartet:backup-read", () => "");
-  ipcMain.handle("quartet:photo-save", () => ({ ok: true }));
-  ipcMain.handle("quartet:photo-list", () => []);
-  ipcMain.handle("quartet:photo-read", () => null);
-  ipcMain.handle("quartet:photo-remove", () => ({ ok: true }));
-  ipcMain.handle("quartet:photo-prune", () => ({ ok: true }));
-  ipcMain.handle("quartet:photo-pin", () => ({ ok: true }));
-  ipcMain.handle("quartet:version-save", () => ({ ok: true }));
-  ipcMain.handle("quartet:version-list", () => []);
-  ipcMain.handle("quartet:version-read", () => "");
-  ipcMain.handle("quartet:open-external", () => ({ ok: true, opened: false }));
+  ipcMain.handle("officehydra:backup-save", () => ({ ok: true, name: "readme.json" }));
+  ipcMain.handle("officehydra:backup-list", () => []);
+  ipcMain.handle("officehydra:backup-read", () => "");
+  ipcMain.handle("officehydra:photo-save", () => ({ ok: true }));
+  ipcMain.handle("officehydra:photo-list", () => []);
+  ipcMain.handle("officehydra:photo-read", () => null);
+  ipcMain.handle("officehydra:photo-remove", () => ({ ok: true }));
+  ipcMain.handle("officehydra:photo-prune", () => ({ ok: true }));
+  ipcMain.handle("officehydra:photo-pin", () => ({ ok: true }));
+  ipcMain.handle("officehydra:version-save", () => ({ ok: true }));
+  ipcMain.handle("officehydra:version-list", () => []);
+  ipcMain.handle("officehydra:version-read", () => "");
+  ipcMain.handle("officehydra:open-external", () => ({ ok: true, opened: false }));
 
   const win = new BrowserWindow({
     width: 1440,
     height: 1000,
     show: true,
     backgroundColor: "#fffdf8",
-    title: "Quartet Office — README",
+    title: "OfficeHydra — README",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -66,7 +66,7 @@ app.whenReady().then(async () => {
     }
   });
 
-  await win.loadURL("quartet://app/index.html");
+  await win.loadURL("officehydra://app/index.html");
   await wait(900);
 
   const seeded = await win.webContents.executeJavaScript(`(async function(){
@@ -75,7 +75,7 @@ app.whenReady().then(async () => {
 
     var doc = App.Files.create("doc", "Q4 launch notes", { html:
       "<h2>One window. Four programs. Nothing leaves this machine.</h2>" +
-      "<p>Quartet Office keeps documents, workbooks, decks and photo projects in a single local profile. " +
+      "<p>OfficeHydra keeps documents, workbooks, decks and photo projects in a single local profile. " +
       "There is no account, no cloud and no telemetry.</p>" +
       "<p><b>This quarter we focused on the parts that usually send you to three different apps:</b></p>" +
       "<ul><li>Write a brief in Docs and hand its table to Sheets.</li>" +
@@ -129,7 +129,7 @@ app.whenReady().then(async () => {
       accent: "#c43e1c", theme: "crown", index: 1, transition: "fade", numbers: true,
       master: { bg: "", ink: "", font: "serif", title: 100, body: 100 },
       slides: [
-        { title: "QUARTET OFFICE", body: "One window. Four programs. Yours.", notes: "Welcome.", img: "", images: [], layout: "title", builds: {} },
+        { title: "OFFICEHYDRA OFFICE", body: "One window. Four programs. Yours.", notes: "Welcome.", img: "", images: [], layout: "title", builds: {} },
         { title: "What ships in 3.0", body: "Docs that can hand a table to Sheets.\\nSheets that can hand a chart to Slides.\\nSlides that can hand an image to Docs.\\nPhotos that can do all of the above.", notes: "Keep it local.", img: "", images: [], layout: "content", builds: { body: "fade" } },
         { title: "Built for the desktop", body: "Offline by default.\\nBackups you can hold.\\nCredentials you own.", notes: "Close on the privacy story.", img: "", images: [], layout: "section", builds: {} }
       ]
@@ -161,7 +161,7 @@ app.whenReady().then(async () => {
     ctx.fillText("FIELD NOTES", 110, 340);
     ctx.font = "34px Georgia, serif";
     ctx.fillStyle = "rgba(255,247,232,.82)";
-    ctx.fillText("AUTUMN 2026  ·  QUARTET OFFICE", 116, 400);
+    ctx.fillText("AUTUMN 2026  ·  OFFICEHYDRA OFFICE", 116, 400);
     ctx.font = "22px Georgia, serif";
     ctx.fillStyle = "rgba(255,247,232,.6)";
     ctx.fillText("Make something worth keeping.", 116, 650);

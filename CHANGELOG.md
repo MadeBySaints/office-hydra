@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 3.1.0 - 2026-12-15
+
+### Changed
+
+- The app is now **OfficeHydra**, with a new logo and icon. The window, installer, executable, Start Menu and desktop shortcuts, file-type entries (`OfficeHydra.*`), Windows app ID (`dev.hydrasoftware.officehydra`) and Linux package name all use the new name.
+- The profile folder is `%APPDATA%\OfficeHydra` (`~/.config/OfficeHydra` on Linux), the internal address is `officehydra://app/`, storage keys start with `officehydra.`, and saved documents end in `.officehydra.json`. Nothing from earlier test builds carries over.
+- The installer no longer carries cleanup for older installs.
 
 ### Added
 
@@ -129,7 +135,7 @@
 
 ## 3.0.0 — 2026-12-06
 
-The first public release of Quartet Office: one local-first Windows app for
+The first public release of OfficeHydra: one local-first Windows app for
 Docs, Sheets, Slides and Photos.
 
 ### Highlights
@@ -165,8 +171,8 @@ locally. This avoids distributing an unsigned downloaded executable.
 - Packaged headless smoke test covering the shell, every app, export containers,
   connector migration/restart, backups, accessibility, quota handling and
   security guards.
-- Clean-runner installer and 2.4.1-to-3.0 upgrade checks in GitHub Actions.
-- The published v3.0.0 source ZIP built from a clean profile with no `node` or
+- Clean-runner installer checks in GitHub Actions.
+- A source ZIP built from a clean profile with no `node` or
   `npm` on `PATH`: `build.cmd` downloaded the pinned private Node 22.23.5 runtime
   (SHA-256 verified), ran all 101 tests, and the packaged smoke test exited 0.
 

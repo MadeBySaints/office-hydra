@@ -5,7 +5,7 @@
    It adds what a portable cannot: a Start Menu entry, an uninstaller and Open
    With entries for .docx, .xlsx and .pptx, all pointing at the one executable.
    `perMachine: false` means no elevation and an install under
-   %LOCALAPPDATA%\Programs; the profile in %APPDATA%\Quartet Office is
+   %LOCALAPPDATA%\Programs; the profile in %APPDATA%\OfficeHydra is
    deliberately kept on uninstall.
 
    Usage:  npm run installer */
@@ -27,9 +27,9 @@ async function packageInstaller(){
     publish: "never",
     targets: Platform.WINDOWS.createTarget(["nsis"], Arch.x64),
     config: {
-      appId: "com.quartet." + APP.key,
+      appId: "dev.hydrasoftware.officehydra",
       productName: APP.name,
-      copyright: "Quartet Office",
+      copyright: "OfficeHydra",
       asar: true,
       files: FILES,
       extraResources: [
@@ -55,7 +55,7 @@ async function packageInstaller(){
         createDesktopShortcut: true,
         createStartMenuShortcut: true,
         shortcutName: APP.name,
-        menuCategory: "Quartet Office",
+        menuCategory: "OfficeHydra",
         deleteAppDataOnUninstall: false,
         artifactName: APP.name + " Setup " + version + ".exe",
         installerIcon: "assets/icons/" + APP.key + ".ico",

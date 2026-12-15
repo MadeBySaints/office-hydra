@@ -2,7 +2,7 @@
   "use strict";
   const { $, toast } = App;
 
-  /* Connectors are the only part of Quartet that talks to the network, and only
+  /* Connectors are the only part of OfficeHydra that talks to the network, and only
      to a service you configured with a credential you supplied (BYOC). The
      credential never reaches this file: desktop/preload.js exposes a few named
      verbs and desktop/main.js holds the secret and makes the request. */
@@ -130,7 +130,7 @@
     refreshMail();
     if(!d){
       if(nodes.state) nodes.state.textContent = "Desktop only";
-      say(nodes.status, "Connectors need the Quartet desktop app — this window has no shell bridge.", "warn");
+      say(nodes.status, "Connectors need the OfficeHydra desktop app — this window has no shell bridge.", "warn");
       return result;
     }
     return d.read().then(cfg => {
@@ -180,7 +180,7 @@
   function refreshHooks(){
     const d = hookApi();
     if(!d){
-      say(hook.status, "Connectors need the Quartet desktop app.", "warn");
+      say(hook.status, "Connectors need the OfficeHydra desktop app.", "warn");
       return Promise.resolve();
     }
     return d.read().then(hookAdopt)
@@ -189,7 +189,7 @@
 
   function hookSave(){
     const d = hookApi();
-    if(!d) return say(hook.status, "Connectors need the Quartet desktop app.", "warn");
+    if(!d) return say(hook.status, "Connectors need the OfficeHydra desktop app.", "warn");
     d.save({
       url: hook.url ? hook.url.value : "",
       label: hook.label ? hook.label.value.trim() : "",
@@ -299,7 +299,7 @@
   function refreshMail(){
     const d = mailApi();
     if(!d){
-      say(mail.status, "Connectors need the Quartet desktop app.", "warn");
+      say(mail.status, "Connectors need the OfficeHydra desktop app.", "warn");
       return Promise.resolve();
     }
     return d.read().then(mailAdopt)
@@ -308,7 +308,7 @@
 
   function mailSave(){
     const d = mailApi();
-    if(!d) return say(mail.status, "Connectors need the Quartet desktop app.", "warn");
+    if(!d) return say(mail.status, "Connectors need the OfficeHydra desktop app.", "warn");
     d.save({
       host: mail.host ? mail.host.value.trim() : "",
       port: mail.port ? mail.port.value.trim() : "",
@@ -450,7 +450,7 @@
   function saveCredential(){
     const d = api();
     if(!d){
-      say(nodes.status, "Connectors need the Quartet desktop app.", "warn");
+      say(nodes.status, "Connectors need the OfficeHydra desktop app.", "warn");
       return;
     }
     const payload = { mode, label: nodes.label ? nodes.label.value.trim() : "" };

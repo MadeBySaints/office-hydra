@@ -269,10 +269,10 @@ function soffice(){
 }
 
 test("LibreOffice opens the macro-enabled containers", {
-  skip: !soffice() || process.env.QUARTET_SKIP_LO === "1"
+  skip: !soffice() || process.env.OFFICEHYDRA_SKIP_LO === "1"
 }, () => {
   const bin = soffice();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quartet-vba-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "officehydra-vba-"));
   const profile = pathToFileURL(path.join(dir, "lo-profile")).href;
   const bytes = projectBytes(4096);
   const files = { docm: fixtureFiles("sample.docx"), xlsm: fixtureFiles("sample.xlsx"), pptm: fixtureFiles("sample.pptx") };

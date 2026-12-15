@@ -101,7 +101,7 @@
     if(/^#[\w:.-]+$/.test(href)) return href;
     if(/^https?:\/\//i.test(href)) return href;
     if(/^mailto:[^\s<>]+$/i.test(href)) return href;
-    if(/^quartet:\/\/app\//i.test(href)) return href;
+    if(/^officehydra:\/\/app\//i.test(href)) return href;
     return "";
   }
 

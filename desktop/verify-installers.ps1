@@ -1,6 +1,6 @@
 # Verifies the single per-user NSIS installer on a clean Windows runner:
-# install it silently, launch Quartet Office from its Start Menu shortcut,
-# uninstall it, and confirm that %APPDATA%\Quartet Office survives.
+# install it silently, launch OfficeHydra from its Start Menu shortcut,
+# uninstall it, and confirm that %APPDATA%\OfficeHydra survives.
 #
 # CI-only on purpose: it writes to the real Start Menu and profile, so it
 # refuses to run unless CI=true. `.github/workflows/installers.yml` calls it
@@ -16,23 +16,23 @@ if ($env:CI -ne "true") {
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $manifest = Get-Content (Join-Path $root "package.json") -Raw | ConvertFrom-Json
 $version = $manifest.version
-$name = "Quartet Office"
+$name = "OfficeHydra"
 $exeName = $name + ".exe"
 
 # One executable, three formats. Each ProgID must exist after install and be
 # gone after uninstall, and every command must point at that one exe.
 $formats = @(
-  @{ Ext = "docx"; ProgId = "Quartet.Docs.Document" },
-  @{ Ext = "xlsx"; ProgId = "Quartet.Sheets.Workbook" },
-  @{ Ext = "pptx"; ProgId = "Quartet.Slides.Presentation" }
+  @{ Ext = "docx"; ProgId = "OfficeHydra.Docs.Document" },
+  @{ Ext = "xlsx"; ProgId = "OfficeHydra.Sheets.Workbook" },
+  @{ Ext = "pptx"; ProgId = "OfficeHydra.Slides.Presentation" }
 )
 
 $base = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }
-$installRoot = Join-Path $base "quartet-installer-check"
+$installRoot = Join-Path $base "officehydra-installer-check"
 $installDir = Join-Path $installRoot "office"
-$profileDir = Join-Path $env:APPDATA "Quartet Office"
+$profileDir = Join-Path $env:APPDATA "OfficeHydra"
 $sentinel = Join-Path $profileDir "ci-sentinel.txt"
-$startMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Quartet Office"
+$startMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\OfficeHydra"
 $startShortcut = Join-Path $startMenu ($name + ".lnk")
 $desktop = [Environment]::GetFolderPath("Desktop")
 $desktopShortcut = Join-Path $desktop ($name + ".lnk")
@@ -53,10 +53,10 @@ function Wait-Until {
   throw $Message
 }
 
-# A clean runner has no Quartet process, profile or Start Menu group. Refusing
+# A clean runner has no OfficeHydra process, profile or Start Menu group. Refusing
 # instead of deleting them keeps a mistaken local run from touching real data.
-$running = @(Get-Process -Name "Quartet*" -ErrorAction SilentlyContinue)
-Assert-True ($running.Count -eq 0) ("Close Quartet before running: " + (($running | ForEach-Object { $_.ProcessName }) -join ", "))
+$running = @(Get-Process -Name "OfficeHydra*" -ErrorAction SilentlyContinue)
+Assert-True ($running.Count -eq 0) ("Close OfficeHydra before running: " + (($running | ForEach-Object { $_.ProcessName }) -join ", "))
 Assert-True (-not (Test-Path $profileDir)) ("Refusing to run: " + $profileDir + " already exists. Use a clean Windows profile.")
 Assert-True (-not (Test-Path $startMenu)) ("Refusing to run: " + $startMenu + " already exists. Use a clean Windows profile.")
 Assert-True (-not (Test-Path $desktopShortcut)) ("Refusing to run: the " + $name + " desktop shortcut already exists. Use a clean Windows profile.")
@@ -151,8 +151,8 @@ while ((Get-Date) -lt $deadline) {
   if ($null -ne $proc) { break }
 }
 if ($null -eq $proc) {
-  Write-Host ("[debug] no window for " + $name + "; Quartet processes:")
-  Get-Process -Name "Quartet*" -ErrorAction SilentlyContinue | ForEach-Object {
+  Write-Host ("[debug] no window for " + $name + "; OfficeHydra processes:")
+  Get-Process -Name "OfficeHydra*" -ErrorAction SilentlyContinue | ForEach-Object {
     $_.Refresh()
     Write-Host ("[debug] " + $_.ProcessName + " pid=" + $_.Id + " handle=" + $_.MainWindowHandle + " title='" + $_.MainWindowTitle + "' responding=" + $_.Responding)
   }
@@ -212,8 +212,8 @@ $text = (Get-Content $sentinel -Raw).Trim()
 Assert-True ($text -eq "keep-me") ("Uninstall changed " + $sentinel)
 Assert-True (-not (Test-Path $startMenu)) ("Uninstall left the Start Menu group " + $startMenu)
 
-$leftover = @(Get-Process -Name "Quartet*" -ErrorAction SilentlyContinue)
-Assert-True ($leftover.Count -eq 0) ("Quartet left running: " + (($leftover | ForEach-Object { $_.ProcessName }) -join ", "))
+$leftover = @(Get-Process -Name "OfficeHydra*" -ErrorAction SilentlyContinue)
+Assert-True ($leftover.Count -eq 0) ("OfficeHydra left running: " + (($leftover | ForEach-Object { $_.ProcessName }) -join ", "))
 
 Remove-Item -Path $installRoot -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host ""

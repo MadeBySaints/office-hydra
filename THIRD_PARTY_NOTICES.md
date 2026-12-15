@@ -1,6 +1,6 @@
 # Third-party notices
 
-Quartet Office includes the following third-party software.
+OfficeHydra includes the following third-party software.
 
 ## Electron
 

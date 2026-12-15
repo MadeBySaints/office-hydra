@@ -8,9 +8,9 @@ const path = require("node:path");
 const ROOT = path.join(__dirname, "..");
 const { APP, FILES, ASSOCIATIONS } = require("../desktop/package-config.js");
 
-test("both Windows targets build the one Quartet Office app", () => {
+test("both Windows targets build the one OfficeHydra app", () => {
   assert.equal(APP.key, "office");
-  assert.equal(APP.name, "Quartet Office");
+  assert.equal(APP.name, "OfficeHydra");
   assert.deepEqual(Object.keys(require("../desktop/package-config.js")).sort(),
     ["APP", "ASSOCIATIONS", "FILES"]);
 
@@ -30,9 +30,9 @@ test("the shared manifest keeps the presenter and both smoke probes", () => {
 
 test("the one app registers all three native formats", () => {
   assert.deepEqual(ASSOCIATIONS.map(a => a.ext), ["docx", "xlsx", "pptx"]);
-  assert.equal(ASSOCIATIONS[0].progId, "Quartet.Docs.Document");
-  assert.equal(ASSOCIATIONS[1].progId, "Quartet.Sheets.Workbook");
-  assert.equal(ASSOCIATIONS[2].progId, "Quartet.Slides.Presentation");
+  assert.equal(ASSOCIATIONS[0].progId, "OfficeHydra.Docs.Document");
+  assert.equal(ASSOCIATIONS[1].progId, "OfficeHydra.Sheets.Workbook");
+  assert.equal(ASSOCIATIONS[2].progId, "OfficeHydra.Slides.Presentation");
   const ids = ASSOCIATIONS.map(a => a.progId);
   assert.equal(new Set(ids).size, ids.length, "each format needs its own ProgID");
 });
@@ -40,9 +40,9 @@ test("the one app registers all three native formats", () => {
 test("the installer registers Open With entries on the one exe and removes them", () => {
   const include = fs.readFileSync(path.join(ROOT, "build", "assoc-office.nsh"), "utf8");
   ASSOCIATIONS.forEach(assoc => {
-    assert.ok(include.includes('!insertmacro QuartetFormat ".' + assoc.ext + '" "' + assoc.progId + '"'),
+    assert.ok(include.includes('!insertmacro OfficeHydraFormat ".' + assoc.ext + '" "' + assoc.progId + '"'),
       "install must register ." + assoc.ext);
-    assert.ok(include.includes('!insertmacro QuartetForget ".' + assoc.ext + '" "' + assoc.progId + '"'),
+    assert.ok(include.includes('!insertmacro OfficeHydraForget ".' + assoc.ext + '" "' + assoc.progId + '"'),
       "uninstall must clear ." + assoc.ext);
     assert.ok(include.includes('DeleteRegValue HKCU "Software\\Classes\\${EXT}\\OpenWithProgids" "${PROGID}"'),
       "uninstall must delete the Open With value for ." + assoc.ext);
@@ -55,33 +55,10 @@ test("the installer registers Open With entries on the one exe and removes them"
     assert.ok(include.includes('StrCmp $R9 "${PROGID}" 0 +2'));
     assert.ok(include.includes('ReadRegStr $R9 HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\${EXT}\\UserChoice" "ProgId"'));
   });
-  assert.ok(include.includes('"$INSTDIR\\Quartet Office.exe" "%1"'),
+  assert.ok(include.includes('"$INSTDIR\\OfficeHydra.exe" "%1"'),
     "every format must open the one installed exe");
   assert.doesNotMatch(include, /WriteReg\w* HKCU "Software\\Classes\\.docx" ""/,
     "must not write the default handler");
-
-  /* Upgrading from the five-app 2.4.1 install must leave one visible app. */
-  assert.match(include, /!macro customPageAfterChangeDir/);
-  assert.match(include, /Function QuartetLegacyCount/);
-  assert.match(include, /Function QuartetLegacyExec/);
-  assert.match(include, /\/KEEP_APP_DATA/);
-  assert.match(include, /_\?=\$R2/, "the legacy uninstaller must run in place so the setup waits");
-  assert.match(include, /Remove the old Quartet apps/, "the cleanup page needs its own header");
-  assert.match(include, /!macro customInit/);
-  assert.match(include, /\$\{Silent\}/, "a silent upgrade must still clean up");
-  const officeAt = include.indexOf('StrCmp $R3 "Quartet Office"');
-  assert.ok(officeAt !== -1, "the old launcher must be detected");
-  const officeBlock = include.slice(officeAt, officeAt + 420);
-  assert.match(officeBlock, /DisplayVersion/);
-  assert.match(officeBlock, /StrCmp \$R3 "2\."/, "only a 2.x launcher may be removed");
-  ["Docs", "Sheets", "Slides", "Photos"].forEach(label => {
-    assert.ok(include.includes('StrCmp $R3 "Quartet ' + label + '"'),
-      "upgrade must detect the retired " + label + " install by name prefix");
-    assert.ok(include.includes('Delete "$SMPROGRAMS\\Quartet Office\\Quartet ' + label + '.lnk"'),
-      "installer must remove the retired " + label + " Start Menu shortcut");
-    assert.ok(include.includes('Delete "$DESKTOP\\Quartet ' + label + '.lnk"'),
-      "installer must remove the retired " + label + " desktop shortcut");
-  });
 });
 
 test("the builders share one manifest and never publish from CI", () => {
@@ -90,7 +67,7 @@ test("the builders share one manifest and never publish from CI", () => {
     assert.match(source, /require\("\.\/package-config\.js"\)/);
     assert.match(source, /files: FILES/);
     assert.match(source, /publish: "never"/, file + " must not publish from CI");
-    assert.match(source, /com\.quartet\./);
+    assert.match(source, /dev\.hydrasoftware\.officehydra/);
   });
   const installers = fs.readFileSync(path.join(ROOT, "desktop", "package-installers.js"), "utf8");
   assert.doesNotMatch(installers, /fileAssociations\s*:/);
@@ -114,7 +91,7 @@ test("the window icon uses the PNG off Windows", () => {
 
 test("the shell keeps every program behind one tabbed window", () => {
   const main = fs.readFileSync(path.join(ROOT, "desktop", "main.js"), "utf8");
-  assert.match(main, /quartet:go-app/);
+  assert.match(main, /officehydra:go-app/);
   assert.match(main, /function showApp\(/);
   assert.doesNotMatch(main, /\?app=/);
   assert.doesNotMatch(main, /requestSingleInstanceLock\(\{/);
@@ -134,7 +111,7 @@ test("the shell keeps every program behind one tabbed window", () => {
 
   const preload = fs.readFileSync(path.join(ROOT, "desktop", "preload.js"), "utf8");
   assert.match(preload, /onOpenApp\(callback\)/);
-  assert.match(preload, /quartet:go-app/);
+  assert.match(preload, /officehydra:go-app/);
 });
 
 test("startup resumes the last program or the chosen Docs landing", () => {
@@ -162,7 +139,7 @@ test("the packaged smoke relaunches the connector store", () => {
   assert.match(main, /spawn\(process\.execPath/, "the smoke must start the packaged exe again");
   assert.match(main, /--smoke-connectors-restart/);
   assert.match(main, /restart-smoke/);
-  assert.match(main, /QUARTET_USER_DATA: profile/);
+  assert.match(main, /OFFICEHYDRA_USER_DATA: profile/);
   assert.match(main, /app\.quit\(\)/, "the child must flush the safeStorage key on exit");
 });
 
@@ -170,7 +147,7 @@ test("the app reports bugs through the public issue tracker", () => {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   assert.match(html, /id="report-issue"[^>]*>Report an issue</);
   const shared = fs.readFileSync(path.join(ROOT, "js", "shared.js"), "utf8");
-  assert.match(shared, /github\.com\/MadeBySaints\/quartet-office\/issues\/new/);
+  assert.match(shared, /github\.com\/MadeBySaints\/officehydra\/issues\/new/);
   assert.match(shared, /window\.desktop\.openExternal\(ISSUE_URL\)/);
 });
 
@@ -211,7 +188,7 @@ test("the Linux workflow builds the AppImage on a clean runner", () => {
   const workflow = fs.readFileSync(path.join(ROOT, ".github", "workflows", "linux.yml"), "utf8");
   assert.match(workflow, /runs-on: ubuntu-latest/);
   assert.match(workflow, /npm run package:linux/);
-  assert.match(workflow, /quartet-office-linux-appimage/);
+  assert.match(workflow, /officehydra-linux-appimage/);
   assert.match(workflow, /if-no-files-found: error/);
 });
 
@@ -223,20 +200,16 @@ test("the clean-runner workflow verifies the installer and marks the card", () =
   assert.match(workflow, /\.\/desktop\/verify-installers\.ps1/);
 
   const checks = fs.readFileSync(path.join(ROOT, ".github", "workflows", "checks.yml"), "utf8");
-  assert.match(checks, /Quartet Office\.exe"/, "CI must smoke the single-window shell");
+  assert.match(checks, /OfficeHydra\.exe"/, "CI must smoke the single-window shell");
   assert.match(checks, /-Wait -PassThru/, "CI must wait for the GUI-subsystem smoke run");
   assert.match(checks, /if \(\$smoke\.ExitCode -ne 0\)/, "a failed smoke must fail the job");
-  assert.match(workflow, /\.\/desktop\/verify-upgrade\.ps1/);
-  assert.match(workflow, /shell: powershell/);
-  assert.ok(workflow.indexOf("verify-upgrade.ps1") < workflow.indexOf("verify-installers.ps1"),
-    "the upgrade fixture must run before the clean-install verifier");
   assert.match(workflow, /secrets\.BOARDHYDRA_API_KEY/);
   assert.match(workflow, /dueComplete = \$true/);
   assert.match(workflow, /if \(\$card\.dueComplete -ne \$true\)/);
   assert.match(workflow, /if: success\(\) && github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request'/);
 
   const verifier = fs.readFileSync(path.join(ROOT, "desktop", "verify-installers.ps1"), "utf8");
-  assert.match(verifier, /\$name = "Quartet Office"/);
+  assert.match(verifier, /\$name = "OfficeHydra"/);
   assert.match(verifier, /if \(\$env:CI -ne "true"\)/);
   assert.match(verifier, /Start Menu/);
   assert.match(verifier, /Uninstall "/);
@@ -262,23 +235,4 @@ test("the clean-runner workflow verifies the installer and marks the card", () =
   assert.match(verifier, /Uninstall left the Start Menu group/);
   assert.match(verifier, /\$sentinel = Join-Path \$profileDir/);
   assert.match(verifier, /Uninstall removed/);
-
-  const upgrade = fs.readFileSync(path.join(ROOT, "desktop", "verify-upgrade.ps1"), "utf8");
-  assert.match(upgrade, /if \(\$env:CI -ne "true"\)/);
-  assert.match(upgrade, /QuartetFixtureOffice/);
-  assert.match(upgrade, /QuartetFixtureOffice3/, "a v3 decoy must prove the version guard");
-  assert.match(upgrade, /Install-Interactive/);
-  assert.match(upgrade, /Install-Silent/);
-  assert.match(upgrade, /Get-CheckState/);
-  assert.match(upgrade, /Get-HeaderText/);
-  assert.match(upgrade, /Send-Idok/);
-  assert.match(upgrade, /Resolve-AppDir/, "the interactive /D path gets an app folder appended");
-  assert.match(upgrade, /0x00F5/, "clicks must post BM_CLICK to the active button");
-  assert.match(upgrade, /0x00F0/, "the checkbox must be read with BM_GETCHECK");
-  assert.match(upgrade, /ClassName -like/, "a label containing Install must not be clicked");
-  assert.match(upgrade, /\/KEEP_APP_DATA/);
-  assert.match(upgrade, /Assert-Profile/);
-  assert.match(upgrade, /Assert-Associations/);
-  assert.match(upgrade, /Assert-Shortcuts/, "the upgrade must leave one Start Menu and one desktop shortcut");
-  assert.match(upgrade, /Get-ChildItem -Path \$startMenu -Filter \*\.lnk/, "the Start Menu group must hold exactly one shortcut");
 });

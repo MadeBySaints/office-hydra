@@ -302,7 +302,7 @@
     let shapes = 0;
     each(doc, node => { if(SHAPES[node.name] && ++shapes > 20000) throw new Error("That drawing exceeds the 20,000 shape import limit."); });
     const parsed = Odf.readDeck({ content: textXml(doc), styles, media: mediaOf(ctx) });
-    if(!parsed.slides.length) throw new Error("That drawing has no pages Quartet can read.");
+    if(!parsed.slides.length) throw new Error("That drawing has no pages OfficeHydra can read.");
     const maps = styleMaps(docs);
     parsed.shapes = 0;
     parsed.vectors = 0;

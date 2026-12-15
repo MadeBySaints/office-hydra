@@ -38,13 +38,13 @@ jobs:
       - name: Smoke the single-window shell
         shell: pwsh
         run: |
-          $env:QUARTET_USER_DATA = Join-Path $env:RUNNER_TEMP "quartet-smoke"
-          $smokeOut = Join-Path $env:RUNNER_TEMP "quartet-smoke.log"
-          $smokeErr = Join-Path $env:RUNNER_TEMP "quartet-smoke.err"
+          $env:OFFICEHYDRA_USER_DATA = Join-Path $env:RUNNER_TEMP "officehydra-smoke"
+          $smokeOut = Join-Path $env:RUNNER_TEMP "officehydra-smoke.log"
+          $smokeErr = Join-Path $env:RUNNER_TEMP "officehydra-smoke.err"
           # `&` does not wait for a GUI-subsystem exe, so PowerShell would read a
           # null $LASTEXITCODE and fail while the smoke was still running.
           $smoke = Start-Process `
-            -FilePath "dist/office/win-unpacked/Quartet Office.exe" `
+            -FilePath "dist/office/win-unpacked/OfficeHydra.exe" `
             -ArgumentList "--smoke" `
             -RedirectStandardOutput $smokeOut `
             -RedirectStandardError $smokeErr `
@@ -56,6 +56,6 @@ jobs:
       - name: Upload the portable app
         uses: actions/upload-artifact@v4
         with:
-          name: quartet-office-portable
-          path: dist/office/Quartet Office.exe
+          name: officehydra-portable
+          path: dist/office/OfficeHydra.exe
           if-no-files-found: error

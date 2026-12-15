@@ -120,7 +120,7 @@
     if(/^#[\w:.-]+$/.test(href)) return href;
     if(/^https?:\/\//i.test(href)) return href;
     if(/^mailto:[^\s<>]+$/i.test(href)) return href;
-    if(/^quartet:\/\/app\//i.test(href)) return href;
+    if(/^officehydra:\/\/app\//i.test(href)) return href;
     return "";
   }
 
@@ -575,7 +575,7 @@
       if(target && target.scrollIntoView) target.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
-    if(/^quartet:\/\/app\//i.test(href)){ toast("That link stays inside Quartet."); return; }
+    if(/^officehydra:\/\/app\//i.test(href)){ toast("That link stays inside OfficeHydra."); return; }
     if(/^(https?|mailto):/i.test(href) && window.desktop && window.desktop.openExternal){
       window.desktop.openExternal(href).catch(() => toast("The link could not be opened."));
       return;

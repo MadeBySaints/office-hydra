@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping with Quartet Office.
+Thanks for helping with OfficeHydra.
 
 ## Before you start
 
@@ -8,7 +8,7 @@ Thanks for helping with Quartet Office.
   [wiki.md](wiki.md) for the data model and packaging notes.
 - Keep the project dependency-light: vanilla JS in the renderer, no framework,
   no bundler, and no npm runtime dependency beyond the vendored Fabric.js file.
-- Never commit a real credential, a `%APPDATA%\Quartet Office` profile, a
+- Never commit a real credential, a `%APPDATA%\OfficeHydra` profile, a
   generated build in `dist/`, or a sample document containing private data.
 
 ## Development
@@ -26,8 +26,8 @@ To check the packaged shell, build it and run the headless smoke test:
 
 ```bash
 npm run package
-QUARTET_USER_DATA="$TEMP/qo-smoke" \
-  "dist/office/win-unpacked/Quartet Office.exe" --smoke
+OFFICEHYDRA_USER_DATA="$TEMP/qo-smoke" \
+  "dist/office/win-unpacked/OfficeHydra.exe" --smoke
 ```
 
 The smoke run uses a scratch profile and must exit 0. On Git Bash, prefix it

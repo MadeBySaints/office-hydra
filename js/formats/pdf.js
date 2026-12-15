@@ -2023,7 +2023,7 @@
     const doc = new Doc(bytes, options || {});
     await doc.load();
     const pages = await pageList(doc);
-    if(!pages.length) throw new Error("That PDF has no pages Quartet can read.");
+    if(!pages.length) throw new Error("That PDF has no pages OfficeHydra can read.");
     const first = Math.max(1, Math.min(pages.length, Math.floor(Number(options && options.startPage)) || 1));
     const last = Math.max(first, Math.min(pages.length, Math.floor(Number(options && options.endPage)) || pages.length));
     if(last - first + 1 > MAX_PAGES){
@@ -2191,7 +2191,7 @@
     const A = app();
     const desktop = root && root.desktop;
     if(!desktop || !desktop.formats || !desktop.formats.pick){
-      A.toast("PDF import needs the Quartet desktop app.");
+      A.toast("PDF import needs the OfficeHydra desktop app.");
       return { ok: true };
     }
     const picked = await desktop.formats.pick({ title: "Import a PDF", extensions: ["pdf"] });

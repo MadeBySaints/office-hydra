@@ -1,6 +1,6 @@
 /* VBA projects are copied, never run.
    A .docm/.xlsm/.pptm is an OOXML ZIP whose word/, xl/ or ppt/ folder carries
-   vbaProject.bin — a compound file of compiled and source streams. Quartet
+   vbaProject.bin — a compound file of compiled and source streams. OfficeHydra
    reads it as opaque bytes, keeps it with the document, and writes the same
    bytes back into a macro-enabled export with the correct content type and
    relationship. Nothing here parses, compiles or executes a macro. The project

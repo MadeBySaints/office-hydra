@@ -1,7 +1,7 @@
 (function(){
   "use strict";
 
-  const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("quartet-present") : null;
+  const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("officehydra-present") : null;
   const $ = id => document.getElementById(id);
   const current = $("pv-current");
   const next = $("pv-next");
@@ -172,7 +172,7 @@
     notes.textContent = (state.slide && state.slide.notes) || "No notes for this slide.";
     counter.textContent = "Slide " + ((state.index || 0) + 1) + " / " + (state.total || 1) +
       (state.next ? " · next: " + (state.next.title || "Untitled") : " · last slide");
-    document.title = "Presenter · " + (state.deckName || "Quartet Slides");
+    document.title = "Presenter · " + (state.deckName || "OfficeHydra Slides");
     if(tick) clearInterval(tick);
     tick = setInterval(clock, 500);
     clock();

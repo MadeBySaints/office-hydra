@@ -1,6 +1,6 @@
-# Signing Quartet Office for Windows
+# Signing OfficeHydra for Windows
 
-**Status: unsigned and not used for the current distribution.** Quartet Office
+**Status: unsigned and not used for the current distribution.** OfficeHydra
 3.1.0 is source-only, so the project publishes no executables to sign. Builds
 made with `build.cmd` use `signExecutable: false`; Smart App Control or antivirus
 software may still warn. This note is the decision guide for a future signed
@@ -15,7 +15,7 @@ There is no purchase that guarantees an immediate warning-free launch.
 
 | Option | Cost | Fit for this project | SmartScreen |
 | --- | --- | --- | --- |
-| **SignPath Foundation** (free OSS signing) | **$0** for accepted open-source projects | Best fit if Quartet stays public and you accept SignPath's OSS terms and build-in-CI model | Builds reputation; no instant bypass |
+| **SignPath Foundation** (free OSS signing) | **$0** for accepted open-source projects | Best fit if OfficeHydra stays public and you accept SignPath's OSS terms and build-in-CI model | Builds reputation; no instant bypass |
 | **Azure Artifact Signing** (formerly Trusted Signing) | **$9.99/month** Basic (5,000 signatures), **$99.99/month** Premium (100,000) | Easiest managed key if you are eligible; no USB token | Builds reputation; no instant bypass |
 | **OV certificate** from a public CA | From about **$129/year** (SSL.com list) plus a hardware token/cloud HSM depending on the CA | Full control of publisher identity; more setup | Builds reputation; no instant bypass |
 | **EV certificate** | From about **$349/year** plus token/HSM | Not worth it solely for SmartScreen; EV no longer bypasses warnings | Builds reputation; no instant bypass |
@@ -33,7 +33,7 @@ application/approval process, not a self-serve certificate.
 
 1. Keep the repository public and make a normal unsigned release first.
 2. Apply at <https://signpath.org/> with the repository URL and a short
-   description of Quartet Office. SignPath reviews the project and its build.
+   description of OfficeHydra. SignPath reviews the project and its build.
 3. After acceptance, connect the GitHub repository in SignPath and add its
    GitHub App/action. The build must produce the portable exe and the setup in
    CI, then submit both to SignPath for signing.
@@ -43,12 +43,12 @@ application/approval process, not a self-serve certificate.
 5. Verify on Windows:
 
    ```powershell
-   signtool verify /pa /v "Quartet Office.exe"
-   signtool verify /pa /v "Quartet Office Setup 3.1.0.exe"
-   Get-AuthenticodeSignature "Quartet Office Setup 3.1.0.exe" | Format-List
+   signtool verify /pa /v "OfficeHydra.exe"
+   signtool verify /pa /v "OfficeHydra Setup 3.1.0.exe"
+   Get-AuthenticodeSignature "OfficeHydra Setup 3.1.0.exe" | Format-List
    ```
 
-SignPath's certificate identifies SignPath Foundation, not "Quartet Office".
+SignPath's certificate identifies SignPath Foundation, not "OfficeHydra".
 That is normal for this programme. SmartScreen reputation is tied to that
 publisher and still accumulates over time.
 
@@ -75,8 +75,8 @@ win: {
   azureSignOptions: {
     publisherName: "CN=Your legal name, O=Your organization, C=US",
     endpoint: "https://eus.codesigning.azure.net/",
-    certificateProfileName: "quartet-office",
-    codeSigningAccountName: "quartet-signing"
+    certificateProfileName: "officehydra",
+    codeSigningAccountName: "officehydra-signing"
   }
 }
 ```
