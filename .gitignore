@@ -14,13 +14,16 @@
 *.log
 __smoke.*
 
-# lore:start
-/.lore/
-.claude/settings.local.json
-/.mcp.json
-/.agents/mcp.json
-# lore:end
 
 # Local editor/agent state
 /.cursor/
 AGENTS.local.md
+
+# brainhydra:start
+/.brainhydra/*
+!/.brainhydra/wiki.md
+!/.brainhydra/index.md
+/.claude/settings.local.json
+/.mcp.json
+/.agents/mcp.json
+# brainhydra:end

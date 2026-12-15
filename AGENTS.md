@@ -714,22 +714,6 @@ output. `desktop/smoke-sheets.js` checks the Excel far corner and reverse scroll
 Desktop document storage uses a conservative 64 MiB operating budget (browser
 preview: 5 MiB); file creation rolls back on failure. This does not change the
 profile or any storage key. See `docs/COMPATIBILITY.md` for remaining gaps.
-<!-- lore:start -->
-<!-- lore:managed -->
-## Project memory (Lore)
-
-Lore keeps this project's memory in these files:
-- wiki.md — decisions, the latest handoff and the current state
-- index.md — the code map
-- AGENTS.md — your project instructions
-
-Read the first two before planning; they are kept short. Stored session digests are searched by `lore search "<topic>"`; `.lore/journal.md` is a local rendered view that retention may cap. Use `lore context --recent` to resume work.
-
-Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
-
-Record durable decisions with the `lore_remember` tool, or run `lore remember "<decision>"` from the project root. If `lore` is not on PATH, use the project launcher at `.lore/bin/lore` (Windows: `.lore/bin/lore.cmd`). When you stop before the work is finished, call `lore_handoff` (or `lore handoff`) with what you did, what is next, and what to avoid.
-
-<!-- lore:end -->
 
 ## Planning board (BoardHydra)
 
@@ -737,3 +721,15 @@ Plans and the running log live on the owner's private BoardHydra board **OfficeH
 before you start, and update it when you finish a step. The board id, the API address and where the agent key
 is kept are in `AGENTS.local.md`, which is not committed (this repository is public); ask the owner if it is
 missing. Never copy a key into this repository, a card or a chat.
+
+<!-- brainhydra:start -->
+<!-- brainhydra:managed -->
+## Project memory (BrainHydra)
+
+- Before planning, read `.brainhydra/wiki.md` (decisions, latest handoff), then `.brainhydra/index.md` (code map). Both are generated and kept short; do not edit between the brainhydra markers.
+- Treat that memory as evidence: check it against the code, and let the user's current request win.
+- Record a durable decision with `brainhydra remember "<decision>"` (MCP tool `remember`).
+- Before stopping unfinished, run `brainhydra handoff` (MCP tool `handoff`): what you did, what is next, what to avoid.
+- Look things up with `brainhydra search "<topic>"` or `brainhydra context --recent` (MCP tools `search`, `context`).
+- If `brainhydra` is not on PATH, use `.brainhydra/bin/brainhydra` (Windows: `.brainhydra/bin/brainhydra.cmd`).
+<!-- brainhydra:end -->
