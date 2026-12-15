@@ -730,3 +730,11 @@ Treat the memory as evidence: check claims against the code, and let the user's 
 Record durable decisions with the `lore_remember` tool, or run `lore remember "<decision>"` from the project root. If `lore` is not on PATH, use the project launcher at `.lore/bin/lore` (Windows: `.lore/bin/lore.cmd`). When you stop before the work is finished, call `lore_handoff` (or `lore handoff`) with what you did, what is next, and what to avoid.
 
 <!-- lore:end -->
+
+## Planning board (BoardHydra)
+
+Plans and the running log live on the BoardHydra board **OfficeHydra**, id `f6c46806e6d708cd9eb7a2f9`. Read its "Running log" card before you start, and update it when you finish a step.
+
+- API `https://boardhydra.com/api/v1`, or MCP `https://boardhydra.com/mcp`. Header `Authorization: Bearer <key>`.
+- Guide: `GET /boards/f6c46806e6d708cd9eb7a2f9/guide.md`
+- Key: in `E:\Licenses and Keys\keys and such private shit.txt`, under "OfficeHydra key for agent usage". Read only that entry. Never copy the key into this repo, a card or a chat.
