@@ -44,7 +44,7 @@
   let pendingLabel = "";
   let presenterOpen = false;
   let presentationStarted = 0;
-  const presentChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("quartet-present") : null;
+  const presentChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("officehydra-present") : null;
 
   const home = App.Home.mount("deck", listEl, { onNew: newDeck, onOpen: open });
 
@@ -1113,7 +1113,7 @@
 
   function pickPptx(){
     const api = window.desktop && window.desktop.pptx ? window.desktop.pptx : null;
-    if(!api){ toast("PowerPoint import needs the Quartet desktop app."); return; }
+    if(!api){ toast("PowerPoint import needs the OfficeHydra desktop app."); return; }
     api.pick().then(importPptxResponse).catch(() => toast("Could not read that deck."));
   }
   bindImportActions(["slides-import-pptx", "slides-home-import-pptx"], pickPptx);
@@ -1140,7 +1140,7 @@
      still goes through Chromium's renderer and becomes a full-page picture. */
   function pdfImageFallback(){
     const api = window.desktop && window.desktop.pdf && window.desktop.pdf.importPages;
-    if(!api){ toast("PDF import needs the Quartet desktop app."); return; }
+    if(!api){ toast("PDF import needs the OfficeHydra desktop app."); return; }
     toast("Rendering PDF pages…");
     window.desktop.pdf.importPages().then(res => {
       if(!res || !res.ok){

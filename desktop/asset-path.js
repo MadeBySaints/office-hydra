@@ -3,7 +3,7 @@
 /* Resolve a URL pathname to a file inside the app root and answer it.
 
    The check is deliberately not `full.indexOf(ROOT) === 0`: a sibling folder
-   such as `Quartet Office-evil` shares that prefix. Containment is decided on
+   such as `OfficeHydra-evil` shares that prefix. Containment is decided on
    the path relative to the root, and dot segments are refused before
    `path.normalize` has a chance to clamp them into the root (which would turn
    a traversal attempt into a confusing 404). The raw URL is checked too, so a

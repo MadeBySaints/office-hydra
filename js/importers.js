@@ -1,7 +1,7 @@
 (function(root){
   "use strict";
 
-  /* One registry and one picker for every format Quartet can open. The shell
+  /* One registry and one picker for every format OfficeHydra can open. The shell
      returns a chosen file as bytes, or as the named entries of a ZIP container;
      a reader registered here turns that into a document, workbook or deck.
      Format modules live in js/formats/ and register themselves on load. */
@@ -131,12 +131,12 @@
       return Promise.resolve(null);
     }
     if(!list.length){
-      A.toast("Quartet cannot open files in " + (APP_LABEL[appName] || appName) + " yet.");
+      A.toast("OfficeHydra cannot open files in " + (APP_LABEL[appName] || appName) + " yet.");
       return Promise.resolve(null);
     }
     const api = root && root.desktop && root.desktop.formats;
     if(!api || typeof api.pick !== "function"){
-      A.toast("Opening these files needs the Quartet desktop app.");
+      A.toast("Opening these files needs the OfficeHydra desktop app.");
       return Promise.resolve(null);
     }
     return api.pick({
@@ -151,7 +151,7 @@
       const ctx = context(res);
       const importer = find(appName, ctx.ext);
       if(!importer){
-        A.toast("Quartet cannot open ." + (ctx.ext || "that file") + " in " +
+        A.toast("OfficeHydra cannot open ." + (ctx.ext || "that file") + " in " +
           (APP_LABEL[appName] || appName) + " yet.");
         return null;
       }

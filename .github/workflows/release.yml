@@ -1,0 +1,135 @@
+name: release
+
+# Builds the unsigned Windows installer, the portable exe and the Linux AppImage on
+# clean runners and attaches them to a DRAFT release, with a checksum file. Nothing
+# goes public until a person reads the draft and publishes it.
+#
+# Run it by pushing a tag such as v3.1.0, or from the Actions tab (it then builds
+# the tag you type, which must already exist).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build, for example v3.1.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build the installer and the portable app
+        shell: pwsh
+        run: |
+          npm run installer
+          npm run package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Smoke the packaged app
+        shell: pwsh
+        run: |
+          $env:OFFICEHYDRA_USER_DATA = Join-Path $env:RUNNER_TEMP "officehydra-release-smoke"
+          $smoke = Start-Process -FilePath "dist/office/win-unpacked/OfficeHydra.exe" `
+            -ArgumentList "--smoke" -Wait -PassThru
+          if ($smoke.ExitCode -ne 0) { throw "Smoke failed with exit code $($smoke.ExitCode)" }
+
+      - name: Install, launch and uninstall the real installer
+        shell: pwsh
+        run: ./desktop/verify-installers.ps1
+        env:
+          CI: "true"
+
+      - name: Collect the Windows files
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Copy-Item "dist/installers/office/OfficeHydra Setup $version.exe" "release/OfficeHydra-Setup-$version.exe"
+          Copy-Item "dist/office/OfficeHydra.exe" "release/OfficeHydra-$version-portable.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: release/*
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build the AppImage
+        run: npm run package:linux
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Collect the Linux file
+        run: |
+          mkdir release
+          cp dist/linux/*.AppImage release/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: release/*
+          if-no-files-found: error
+
+  draft:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Write checksums
+        working-directory: release
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" release/* --repo "$GITHUB_REPOSITORY" --draft \
+              --title "OfficeHydra ${TAG#v}" \
+              --notes "Draft: edit the notes, check the files, then publish."
+          fi

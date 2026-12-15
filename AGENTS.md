@@ -1,4 +1,4 @@
-# Quartet Office — agent guide
+# OfficeHydra — agent guide
 
 Read this first in a new session. `index.md` maps every file and every place data
 lives; `wiki.md` explains how the pieces fit together and how to verify a change.
@@ -23,9 +23,9 @@ undo/redo, per-file version history, automatic rotating backups, Photos (a Fabri
 tabs, saved and pinned projects, non-destructive crop/resize, batch export,
 groups/masks/blends, curves/levels, annotation/redaction and Docs/Slides hand-off) and BYOC
 Discord, Slack, Teams and Email (SMTP) connectors in place. VBA projects are copied
-through macro-enabled files and never executed. The source-only
-distribution is verified: the published v3.0.0 ZIP builds with `build.cmd` on a
-clean profile with no Node installed. Windows is the supported platform; Linux
+through macro-enabled files and never executed. Releases carry an
+unsigned Windows installer, a portable exe and a Linux AppImage built by CI. A source
+ZIP also builds with `build.cmd` on a clean profile with no Node installed. Windows is the supported platform; Linux
 x64 builds from source to an AppImage with `build.sh`.
 
 ## What this is
@@ -45,14 +45,14 @@ themes are one token set — see `styles.css` and `wiki.md` §7.
 ## Hard rules
 
 1. **No fake activity, no bundled credentials.** Nothing appears or is sent by
-   itself, and Quartet ships no API keys. The Discord and Slack/webhook
+   itself, and OfficeHydra ships no API keys. The Discord and Slack/webhook
    connectors use credentials the user pastes into their own profile —
-   `%APPDATA%\Quartet Office\connectors.json`, written only by `desktop/main.js`.
+   `%APPDATA%\OfficeHydra\connectors.json`, written only by `desktop/main.js`.
    The file is an OS-encrypted envelope (`safeStorage`/DPAPI); a legacy plaintext
    file is migrated on first read and never copied back. Never put a token or
    webhook URL in the renderer, a document, a backup, a build or this repository.
 2. **Do not move the profile.** `desktop/main.js` sets
-   `userData = %APPDATA%\Quartet Office`. Users' documents live there. Changing
+   `userData = %APPDATA%\OfficeHydra`. Users' documents live there. Changing
    it orphans their data.
 3. **One process owns the profile.** The one app owns it, so the single-instance
    lock plus `second-instance` forwarding in `desktop/main.js` must stay. Two
@@ -60,7 +60,7 @@ themes are one token set — see `styles.css` and `wiki.md` §7.
 4. **The renderer gets no Node.** Only `window.desktop` from
    `desktop/preload.js` crosses the bridge (`contextIsolation: true`,
    `nodeIntegration: false`, `sandbox: true`). A window only navigates inside
-   `quartet://app/`; any other main-frame target is cancelled and, outside a
+   `officehydra://app/`; any other main-frame target is cancelled and, outside a
    smoke run, handed to the system browser. Handlers that touch files or
    credentials go through `onCall`, which checks the sender frame — keep new
    ones on that path.
@@ -78,7 +78,7 @@ themes are one token set — see `styles.css` and `wiki.md` §7.
    colour in `styles.css` is a `var(--…)`; the two themes are just two blocks of
    values. A hard-coded `#fff` is a dark-mode bug waiting to happen.
 8. **The theme key is read twice.** `js/theme-boot.js` — loaded in `<head>`
-   before the stylesheet — reads `quartet.theme` before first paint to avoid a
+   before the stylesheet — reads `officehydra.theme` before first paint to avoid a
    flash; `js/shared.js` owns the real logic. Rename the key in one place and
    update the other. It stays a file, not an inline script: `index.html` ships
    a CSP with `script-src 'self'`.
@@ -92,12 +92,12 @@ themes are one token set — see `styles.css` and `wiki.md` §7.
 | Pre-paint theme bootstrap (before the stylesheet) | `js/theme-boot.js` |
 | Theme switching, ribbon tabs, command palette | `js/shared.js` |
 | Undo/redo stacks, file-action history | `js/shared.js` (`history`, `Files` pushes) |
-| Automatic rotating backups (disk, via IPC) | `js/shared.js` (`autoBackup`), `desktop/main.js` (`quartet:backup-*`) |
+| Automatic rotating backups (disk, via IPC) | `js/shared.js` (`autoBackup`), `desktop/main.js` (`officehydra:backup-*`) |
 | File backstage (recent / new / import / export / print) | `js/shared.js` (`BACKSTAGE`), markup in `index.html` |
 | Docs find & replace (options, all documents) | `js/docs.js` |
 | Sheets sort, freeze row, conditional formatting, data validation | `js/sheets.js` (`sortSelection`, `applyFreeze`, `ruleAt`, `validationProblem`) |
 | Sheets grid size, insert/delete row or column | `js/sheets.js` (`grow`, `restructure`, `remapRefs`) |
-| Sheets XLSX import/export | `js/sheets.js` (`importWorkbook`, `parseRules`, `parseFreeze`, `xlsxBlob`, `sheetXml`), `desktop/main.js` (`quartet:xlsx-pick`) |
+| Sheets XLSX import/export | `js/sheets.js` (`importWorkbook`, `parseRules`, `parseFreeze`, `xlsxBlob`, `sheetXml`), `desktop/main.js` (`officehydra:xlsx-pick`) |
 | Sheets card smoke probe | `desktop/smoke-sheets.js`, run by `desktop/main.js` `--smoke` |
 | Slide layouts and deck themes | `js/slides.js` (`LAYOUTS`, `THEMES`) |
 | Slides home open and import actions | `index.html` (`#slides-home`), `js/slides.js` (`bindImportActions`), `js/importers.js` (`wire`) |
@@ -125,13 +125,13 @@ themes are one token set — see `styles.css` and `wiki.md` §7.
 | Legacy storage migration | `js/migrate.js` (tested by `test/migrate.test.js`) |
 | Asset protocol containment | `desktop/asset-path.js` (tested by `test/path.test.js`) |
 | Docs images, table tools, page setup, `.docx` writer | `js/docs.js` (`docxParts`, `docxBlob`, `wordBlocks`, `tableCommand`) |
-| PDF export (print in a hidden window) | `js/shared.js` (`App.pdf`), `desktop/main.js` (`quartet:pdf-save`) |
-| Excel import (unzip + XML) | `desktop/main.js` (`quartet:xlsx-pick`), `js/sheets.js` (`importWorkbook`) |
-| Version history (per-file snapshots) | `js/shared.js` (`App.versions`), `desktop/main.js` (`quartet:version-*`) |
+| PDF export (print in a hidden window) | `js/shared.js` (`App.pdf`), `desktop/main.js` (`officehydra:pdf-save`) |
+| Excel import (unzip + XML) | `desktop/main.js` (`officehydra:xlsx-pick`), `js/sheets.js` (`importWorkbook`) |
+| Version history (per-file snapshots) | `js/shared.js` (`App.versions`), `desktop/main.js` (`officehydra:version-*`) |
 | Search every file | `js/shared.js` (`searchAll`, `#gsearch`) |
-| Slack / Teams / generic webhook | `js/connectors.js`, `desktop/main.js` (`quartet:webhook-*`) |
+| Slack / Teams / generic webhook | `js/connectors.js`, `desktop/main.js` (`officehydra:webhook-*`) |
 | PowerPoint export | `js/pptx.js` (`App.pptx.build`), button in `js/slides.js` |
-| PowerPoint import | `js/pptx.js` (`App.pptx.read`), `quartet:pptx-pick` in `desktop/main.js` |
+| PowerPoint import | `js/pptx.js` (`App.pptx.read`), `officehydra:pptx-pick` in `desktop/main.js` |
 | Deck master, per-layout overrides, element builds | `js/slides.js` (`masterValues`, `masterValuesFor`, `applyMaster`, `buildTargets`), `styles.css` |
 | Slide tables | `js/slides.js` (`renderTables`, `tablePrint`), `js/pptx.js` (`tableFrame`) |
 | Presenter view | `presenter.html`, `js/presenter.js`, `desktop/main.js` (`openPresenter`) |
@@ -141,10 +141,10 @@ themes are one token set — see `styles.css` and `wiki.md` §7.
 | Excel chart read/write | `js/charts.js` (`fromChartXml`, `chartXml`, `drawingXml`), `js/sheets.js` (`importWorkbook`, `xlsxBlob`) |
 | Sheet grid window | `js/sheets.js` (`buildGrid`, `windowScroll`, `WINDOW_ROWS`) |
 | PDF text and picture import | `js/formats/pdf.js` (`App.pdfEdit`), `js/formats/pdfcrypt.js` (Standard handler), tested by `test/pdf.test.js` and `test/pdfcrypt.test.js`; button `#slide-import-pdf` in `js/slides.js` |
-| PDF page-image fallback | `js/slides.js` (`imageDeck`), `desktop/main.js` (`quartet:pdf-import`) |
+| PDF page-image fallback | `js/slides.js` (`imageDeck`), `desktop/main.js` (`officehydra:pdf-import`) |
 | Named ranges | `js/sheets.js` (`book.names`, `openNames`) |
 | Slide animations and Apply to all | `js/slides.js`, rules in `styles.css` |
-| Email (SMTP) connector | `js/connectors.js` (`mail*`), `desktop/main.js` (`quartet:mail-*`, `smtpSession`) |
+| Email (SMTP) connector | `js/connectors.js` (`mail*`), `desktop/main.js` (`officehydra:mail-*`, `smtpSession`) |
 | Photo editor: tabs, saved projects, canvas, layers, crop ratios, tone stack, presets, text, shapes, annotation/redaction, brush, export, Docs/Slides hand-off | `js/photos.js` (Fabric.js is `vendor/fabric.min.js`) |
 | Window, menu, protocol, packaging identity, smoke test | `desktop/main.js` |
 | Discord requests, connector credential file | `desktop/main.js` (connectors section) |
@@ -172,9 +172,6 @@ npx electron desktop/capture-readme.js   # seed a scratch profile and capture do
 
 `.github/workflows/installers.yml` is the clean-runner acceptance for the
 installer target: it builds the setup on `windows-latest`, runs
-`desktop/verify-upgrade.ps1` (five stub 2.4.1 uninstall keys plus a 3.0 decoy,
-through both the interactive cleanup page and `/S`; each path must leave one
-Start Menu shortcut and one desktop shortcut pointing at the installed exe), then
 `desktop/verify-installers.ps1`, and marks the BoardHydra installer card
 complete on a green `main` run.
 
@@ -187,7 +184,7 @@ also seeds a nested scratch `connectors.json` with plaintext, launches the
 packaged exe to migrate it, checks the raw file, and relaunches the same exe to
 decrypt that file. The verifier installs it silently, launches the
 real Start Menu shortcut, checks the three Open With entries, uninstalls, and
-checks a sentinel in `%APPDATA%\Quartet Office`; it refuses to run without
+checks a sentinel in `%APPDATA%\OfficeHydra`; it refuses to run without
 `CI=true`. The last job
 PATCHes the Platform card and reads `dueComplete` back, so the repository needs
 the `BOARDHYDRA_API_KEY` secret (a BoardHydra Bearer key); without it a green
@@ -206,18 +203,18 @@ For anything touching the shell, packaging or data, use the **headless smoke tes
 — it opens hidden windows, prints results, and exits with a status:
 
 ```bash
-QUARTET_USER_DATA="$TEMP/qo-smoke" \
-  "dist/office/win-unpacked/Quartet Office.exe" --smoke
+OFFICEHYDRA_USER_DATA="$TEMP/qo-smoke" \
+  "dist/office/win-unpacked/OfficeHydra.exe" --smoke
 ```
 
-`QUARTET_USER_DATA` is the supported way to point a run at a scratch profile
+`OFFICEHYDRA_USER_DATA` is the supported way to point a run at a scratch profile
 (`desktop/main.js`). **`APPDATA` does not work on Windows** — Electron resolves
 appData through the shell, not the environment variable, so every run would grab
 the real profile and fight the running app for the single-instance lock.
 
 Expect `SMOKE {...}` with `desktop:true`, `store:true`, `apps:"docs,photos,sheets,slides"`,
 `tabs:5`, `selected:"docs"`,
-`SMOKE_BUILD Quartet Office profile=…\Quartet Office icon=office.ico`,
+`SMOKE_BUILD OfficeHydra profile=…\OfficeHydra icon=office.ico`,
 `SMOKE_FEATURES {"ruleFill":"rgb(255, 0, 0)","slideTheme":"midnight","slideLayout":"title","backstage":true,…}`,
 `SMOKE_GROWTH {"before":480,"after":900,"undone":"1","redone":"42","structRows":11,…,"backupOk":true,…}`
 (growth, undo/redo, file-restore undo, row insertion and an automatic backup),
@@ -255,7 +252,7 @@ card's 300 ms / 50 ms budgets; row 400 reads back after a native scroll event,
 with up to one second for rendering instead of a fixed 120 ms sleep),
 `SMOKE_DOCS {"linkSanitized":true,"linkStayed":true,"anchorStayed":true,"fileMessage":true,"openExternal":true,"imageStoredKb":43,"imageEdge":1600,"docUnder":true,"merged":true,"headerOff":true,"headerOn":true,"undoSteps":5,"docxSect":true,"docxHeader":true,"docxFooter":true,"docxLists":true,"docxImages":true,"imported":true,"importImage":true,"wholeWord":true,"matchCase":true,"allResults":5,"jumpFile":true,"jumpSelected":true}`
 (a `javascript:` link is stripped and an https link goes through the checked
-`quartet:open-external` IPC without navigating the window; a 386 KB source image
+`officehydra:open-external` IPC without navigating the window; a 386 KB source image
 is fitted to a 1600 px edge and stored at 43 KB, the table tools merge, split and
 toggle a header with their own undo, the DOCX writer emits page setup, header,
 footer, numbered lists, a merged/styled table and an image, and a sample DOCX
@@ -278,7 +275,7 @@ machine),
 (an opened image, text, adjustment, 1× and 2× PNGs, a preset, arrow, step badge,
 redaction, then a project save and reopen that restores 5 layers at 64 × 48) and a
 `SMOKE_SAVE {"indicator":"Not saved — storage full","failed":true,"toastsFirst":1,"toastsSecond":1,"exportBytes":4656,"retried":"Saved","retrySaved":"three"}`
-(the store is made to refuse only `quartet.file.*` writes: the indicator stays
+(the store is made to refuse only `officehydra.file.*` writes: the indicator stays
 on "Not saved", the toast fires once, the open workbook still builds its XLSX,
 then the click-to-retry saves it and the payload reads back),
 `SMOKE_A11Y {"buttons":256,"unnamed":[],"themePressed":true,"opener":true,"opened":true,"labelled":true,"trappedForward":true,"trappedBack":true,"closed":true,"restored":true,"card":true,"cardOpened":true}`
@@ -286,13 +283,13 @@ then the click-to-retry saves it and the payload reads back),
 a modal traps Tab in both directions, closes with Escape and returns focus to
 its opener, and a file card opens from Enter),
 `SMOKE_QUOTA {"nav":true,"text":"2 KB of 64 MB used (0%)","width":0,"largest":true,"wrote":true,"warn":true,"pct":82,"sumMatch":true,"warnCleared":true,"widthAfter":0}`
-(the File → Storage meter matches the sum of `quartet.*` keys and the largest
+(the File → Storage meter matches the sum of `officehydra.*` keys and the largest
 file, a temporary key pushes it past 80% and shows the warning, then removing
 that key clears the warning while the pane stays open),
 `SMOKE_CONTAIN {"asset":200,"encoded":403,"encodedBackslash":403,"plain":403,"missing":404}`
 (the shared asset responder serves a real file, refuses plain and
 percent-encoded `..` traversal with 403, and 404s a missing file),
-`SMOKE_GUARD {"stayed":true,"scheme":"quartet:","ui":true,"bridge":true,"require":"undefined","ipc":true}`
+`SMOKE_GUARD {"stayed":true,"scheme":"officehydra:","ui":true,"bridge":true,"require":"undefined","ipc":true}`
 (a forced `location.href` to https is cancelled, the window stays on the app and
 its bridge still answers; a smoke run never opens a real browser),
 `SMOKE_CSP {"meta":true,"before":[],"inlineBlocked":true,"after":["script-src-elem inline"],"evalWorks":true}`
@@ -307,15 +304,15 @@ means every one of those passed. Delete the scratch profile afterwards.
 Two things silence the smoke run (it prints `SMOKE_LOCKED` only when the lock is
 the cause):
 
-- **No scratch profile was given.** Without `QUARTET_USER_DATA`, the run shares
+- **No scratch profile was given.** Without `OFFICEHYDRA_USER_DATA`, the run shares
   the real profile and the app-wide single-instance lock, so it quits while any
-  Quartet window is open.
+  OfficeHydra window is open.
 - **`NODE_OPTIONS` is set in the shell.** Packaged Electron refuses most of them
   and can die before `whenReady`. Prefix with `env -u NODE_OPTIONS` (Git Bash).
 
 ```bash
-env -u NODE_OPTIONS QUARTET_USER_DATA="$TEMP/qo-smoke" \
-  "dist/office/win-unpacked/Quartet Office.exe" --smoke
+env -u NODE_OPTIONS OFFICEHYDRA_USER_DATA="$TEMP/qo-smoke" \
+  "dist/office/win-unpacked/OfficeHydra.exe" --smoke
 ```
 
 **Do not launch visible windows as a test unless the user asked for it** — extra
@@ -331,7 +328,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   in-process, so `package-apps.js` and `package-installers.js` each run a single
   build and exit; do not loop several builds in one process.
 - **The portable `.exe` does not forward stdout.** Smoke output only appears from
-  `dist/office/win-unpacked/Quartet Office.exe`.
+  `dist/office/win-unpacked/OfficeHydra.exe`.
 - **A portable run has two processes**: the NSIS stub and the extracted app. The
   stub has no window. Count *window owners*, not processes, when checking the
   single-instance lock.
@@ -349,7 +346,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   portable. The clean-runner check is `.github/workflows/installers.yml` +
   `desktop/verify-installers.ps1`: the setup is installed silently, launched
   from its real Start Menu shortcut, uninstalled, and the
-  `%APPDATA%\Quartet Office` sentinel must survive. It is CI-only (needs
+  `%APPDATA%\OfficeHydra` sentinel must survive. It is CI-only (needs
   `CI=true`) because it writes to the real Start Menu and profile. It refuses
   to run unless the profile, Start Menu group, desktop shortcut and the three
   ProgIDs/Open With values are all absent, and it checks that the window
@@ -361,28 +358,21 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   open under another pid. Both builders read `desktop/package-config.js`, so a
   file cannot exist in one target and be missing from the other (the installer
   once omitted `presenter.html`). The setup is per-user (no elevation), creates
-  a "Quartet Office" Start Menu entry and an uninstaller, keeps
-  `%APPDATA%\Quartet Office` on uninstall, and registers all three native
+  a "OfficeHydra" Start Menu entry and an uninstaller, keeps
+  `%APPDATA%\OfficeHydra` on uninstall, and registers all three native
   formats as Open With choices on the one exe (`build/assoc-office.nsh`)
   without taking over the user's default handler; on uninstall the include
   removes those entries and clears a matching legacy default or `UserChoice`
-  entry. Windows can protect `UserChoice`, so that cleanup is best-effort. An
-  upgrade from the five-app 2.4.1 install deletes the retired Start Menu and
-  desktop shortcuts, so one entry remains. When it finds any of the five 2.4.1
-  apps, the setup offers (checked by default) to run their uninstallers in place
-  before copying v3, which frees the shared ProgIDs before v3 registers them; a
-  silent `/S` upgrade does the same without the page. The old **Quartet Office**
-  launcher shares v3's name, so it is matched only when `DisplayVersion` starts
-  with `2.` — a v3 install is never handed to its own uninstaller. If the box is
-  cleared, uninstall the old apps **before** v3: they still own the shared
-  ProgIDs and would clear v3's Open With entries.
-- **Distribution is source-only.** `build.cmd` + `build.ps1` build the portable
-  and installer locally; `build.sh` + `package:linux` build the AppImage. The
-  release assets are not published. The outputs are still unsigned, but they
-  have no downloaded-file mark, so SmartScreen's usual download warning is
-  normally avoided. Antivirus and Smart App Control can still warn; never claim
-  every warning is gone.
-- **Linux is a source build, not an installer target.** `desktop/package-linux.js`
+  entry. Windows can protect `UserChoice`, so that cleanup is best-effort.
+- **Distribution is an unsigned installer plus source.** Pushing a `v*` tag runs
+  `.github/workflows/release.yml`: it tests, smokes, verifies the real installer
+  and attaches the installer, the portable exe, the AppImage and `SHA256SUMS.txt`
+  to a **draft** release; a person edits the notes and publishes. Electron-builder
+  itself still never publishes (`publish: "never"`). The Windows files are
+  unsigned, so SmartScreen, Smart App Control and antivirus can warn about a
+  download; never claim otherwise. `build.cmd` + `build.ps1` and `build.sh` build
+  the same outputs locally, and a local build has no downloaded-file mark.
+- **Linux is an AppImage, not an installer target.** `desktop/package-linux.js`
   makes one x64 AppImage in `dist/linux/` with `linux.icon` = the 512 px
   `assets/icons/office.png`. It ships PNG icons only, registers no file
   associations and has no Start Menu entry or uninstaller. `iconFor()` follows
@@ -391,7 +381,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   does not download a private runtime. `safeStorage` needs a keyring on Linux
   and saving a credential fails cleanly when it is missing.
 - **Page `<title>` overrides the window title**, so `js/shared.js` names the
-  one window "Quartet Office" explicitly; opening a file does not rename it.
+  one window "OfficeHydra" explicitly; opening a file does not rename it.
 - The exe is ~106 MB (a full Electron runtime). The installed app is ~106 MB.
 - **Ribbon visibility is driven by `data-tab`.** `ribbonTab()` hides every
   `[data-tab]` element whose value isn't the active tab. Controls that must stay
@@ -456,7 +446,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   ceiling; `restructure()` remaps cell keys, styles, formulas, charts and
   conditional rules when a row or column is inserted.
 - **Automatic backups never touch localStorage.** They are JSON files in
-  `%APPDATA%\Quartet Office\backups\`, written through IPC and rotated to seven.
+  `%APPDATA%\OfficeHydra\backups\`, written through IPC and rotated to seven.
   The renderer's store is too small to hold a second copy of itself.
 - **PDF, DOCX, XLSX, ODF and legacy files are real files, not downloads.** PDF
   is printed by a hidden `BrowserWindow` in `desktop/main.js`, so the page you
@@ -495,7 +485,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   `#slides-open-file` and `#slides-home-open-file` call
   `App.importers.open(app)`. Slides shows the same four actions on its home
   header as the editor Insert tab (`bindImportActions` binds both) so a user
-  does not have to open a deck to import one. `quartet:format-pick` in
+  does not have to open a deck to import one. `officehydra:format-pick` in
   `desktop/main.js` returns the chosen file's bytes, or the named entries of a
   ZIP container; a reader registered in `js/importers.js` (or a module in
   `js/formats/` loaded after it) turns those into a document, workbook or deck.
@@ -512,7 +502,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   attaches the same bytes plus the macro-enabled content type and relationship
   on OOXML export. The renderer never parses or runs it. A project over 16 MiB is
   refused, not truncated. ODF/RTF/EPUB cannot carry VBA and must not claim to.
-- **DOCX import is structural, not a converter.** `quartet:docx-pick` expands
+- **DOCX import is structural, not a converter.** `officehydra:docx-pick` expands
   the container in the main process and sends only document/styles/numbering/
   header/footer XML plus PNG/JPEG/GIF/BMP/SVG media as data URLs. `js/docx.js`
   keeps headings, bold/italic/underline/strike, ordered/unordered lists
@@ -522,8 +512,8 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   then normalises pictures through the same 1600 px/650 KB budget and sanitises
   hrefs, so a `javascript:` link cannot reach the editor.
 - **Links never navigate the window.** A click in `#doc-body` is intercepted:
-  `#anchor` scrolls, `quartet://app/` stays in-app, and http(s)/mailto go through
-  the sender-checked `quartet:open-external` IPC. Everything else (including
+  `#anchor` scrolls, `officehydra://app/` stays in-app, and http(s)/mailto go through
+  the sender-checked `officehydra:open-external` IPC. Everything else (including
   `javascript:`, `file:` and data URLs) is ignored; the sanitizer also removes the
   href from pasted and imported HTML.
 - **Docs images are budgeted, not stored raw.** `fitImage()` caps the long edge
@@ -550,13 +540,13 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   that are not PNG/JPEG/GIF (SVG charts, WebP) are redrawn to a canvas and stored
   as PNG, so the ZIP only carries formats PowerPoint reads. Export also applies
   the deck master (background, ink, face, type scale).
-- **PPTX import is structural, not a converter.** `quartet:pptx-pick` expands the
+- **PPTX import is structural, not a converter.** `officehydra:pptx-pick` expands the
   container in the main process and sends presentation/slide XML, the master,
   layouts and theme plus PNG/JPEG/GIF/BMP media as data URLs. `App.pptx.read()`
   keeps text runs (bold, italic, underline, bullets, theme run colours), picture
   geometry through nested group transforms, the slide/layout/master backgrounds,
   theme fonts and the accent; it also recognises slide-number placeholders and
-  Quartet's own number box instead of importing the number as body text. It still
+  OfficeHydra's own number box instead of importing the number as body text. It still
   drops transitions, effects, charts, SmartArt and arbitrary non-picture shapes;
   `slide.shapes` is metadata for the transform check, not an editable object.
   Unsupported media (EMF/WMF) is skipped. Never present it as lossless.
@@ -582,7 +572,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   boxes.
 - **Presenter view is a second window, not a second copy of the app.** Present
   opens `presenter.html`, and the two windows exchange slide state and
-  next/prev/end commands over `BroadcastChannel("quartet-present")`. The audience
+  next/prev/end commands over `BroadcastChannel("officehydra-present")`. The audience
   still owns the deck; the presenter never writes a file. Notes, next slide and
   the elapsed timer stay on the presenter screen. Close either window and both
   end the show.
@@ -595,7 +585,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   Text/free-text/note/link/widget annotations import as positioned boxes or
   notes. Encrypted files go through `js/formats/pdfcrypt.js` (Standard handler,
   RC4/AES, empty or entered password); a non-Standard handler is refused.
-  `#slide-import-pdf` falls back to `quartet:pdf-import`, which captures each
+  `#slide-import-pdf` falls back to `officehydra:pdf-import`, which captures each
   page from a hidden `BrowserWindow` with `plugins: true` into a full-bleed PNG.
   The original PDF is only read. No PDF library is bundled and no page is
   modified. Rotated text retains its angle. Inert text, checkbox, radio and choice
@@ -628,7 +618,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   fetches only `https://discord.com/api/v10` (bot mode) or the saved webhook URL.
   The renderer never receives the token, so it cannot log it or store it.
 - **Connector credentials are encrypted at rest.** `connectors.json` is an
-  envelope `{app:"quartet-connectors",version:2,payload:<base64>}` whose payload
+  envelope `{app:"officehydra-connectors",version:2,payload:<base64>}` whose payload
   is encrypted by Electron `safeStorage` (DPAPI on Windows). A plaintext file
   from an older build is migrated on first read with a temp-file write and atomic
   rename; if encryption or the write fails, leave the old file untouched and do
@@ -638,11 +628,11 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   separate file and deletes it, so a test can never overwrite a real credential.
   Keep that split when adding another connector.
 - **Photos keeps pixels off localStorage.** Large photos would exhaust the document storage budget,
-  so projects are JSON files in `%APPDATA%\Quartet Office\photos\`, written by the
-  shell over `quartet:photo-save`. Ten unpinned projects are kept; the eleventh
-  returns `needsPrune` and the renderer asks before `quartet:photo-prune`.
+  so projects are JSON files in `%APPDATA%\OfficeHydra\photos\`, written by the
+  shell over `officehydra:photo-save`. Ten unpinned projects are kept; the eleventh
+  returns `needsPrune` and the renderer asks before `officehydra:photo-prune`.
   Pinned projects are never pruned, and Recent can export/import project JSON.
-  Undo snapshots stay in memory. A photo is never a `quartet.file.*` entry — do not add a
+  Undo snapshots stay in memory. A photo is never a `officehydra.file.*` entry — do not add a
   `photos` file kind without moving that store with it. `vendor/**/*` must stay
   in the packaged `files` list or the canvas engine is missing from the build.
 - **Photos undo is per tab.** Each open photo owns a history scope (`photos`, then
@@ -656,7 +646,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   (`serveAsset`) resolves against the app root, refuses raw or decoded `..`
   segments with 403, and is shared by the protocol handler, `npm test` and
   `--smoke`. Do not put file reads back in `desktop/main.js`.
-- **The window cannot leave `quartet://app/`.** `will-navigate`/`will-redirect`
+- **The window cannot leave `officehydra://app/`.** `will-navigate`/`will-redirect`
   cancel every other main-frame navigation and send http(s) to the system
   browser; `setWindowOpenHandler` denies popups. The preload bridge belongs to
   the window, so a remote page must never inherit it. Guarded navigation never
@@ -673,7 +663,7 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   `flash(el, ok)` keeps the indicator on "Not saved — storage full" (click it to
   retry). Never call `flash(el)` without that boolean; `Files.save()` only
   returns true when both the payload and the index write landed.
-- **The quota is visible before it bites.** File → Storage sums every `quartet.*`
+- **The quota is visible before it bites.** File → Storage sums every `officehydra.*`
   key with `storageBytes()`, lists the five largest files, turns red at 80% and
   polls while open. Keep its total and the save-failure path on the same helper.
 - **Icon-only buttons need a name.** `labelIconButtons()` copies a `title` to
@@ -701,7 +691,7 @@ section and bump the "Last verified" line:
   indent, double quotes, semicolons.
 - User text goes through `escapeHtml` before any `innerHTML`.
 - Persist through `App.files.*` or `App.store.*` — never raw `localStorage` keys
-  (the `quartet.` prefix lives in `store`). Debounce typing saves at ~500 ms.
+  (the `officehydra.` prefix lives in `store`). Debounce typing saves at ~500 ms.
 - Death by a thousand toasts: keep copy short and factual ("Saved", "Opened in
   Docs") — never claim something happened that didn't.
 - **Pin commits to the BoardHydra card they serve.** The board is linked to

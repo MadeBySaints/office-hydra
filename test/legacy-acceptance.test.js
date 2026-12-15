@@ -36,9 +36,9 @@ function parts(file){
 }
 
 test("LibreOffice reads editable rich DOC and genuine PPT/PPS exports", {
-  skip: !soffice || process.env.QUARTET_SKIP_LO === "1", timeout: 180000
+  skip: !soffice || process.env.OFFICEHYDRA_SKIP_LO === "1", timeout: 180000
 }, () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quartet-legacy-acceptance-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "officehydra-legacy-acceptance-"));
   try {
     const png = "data:image/png;base64," + fs.readFileSync(path.join(__dirname, "../assets/icons/office.png")).toString("base64");
     fs.writeFileSync(path.join(dir, "report.doc"), W.doc({

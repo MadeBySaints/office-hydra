@@ -93,7 +93,7 @@
       while((match = re.exec(encryption))) refs.push(match[1]);
       const contentLocked = refs.some(uri => !/\.(ttf|otf|woff2?)$/i.test(uri));
       if(contentLocked || !refs.length){
-        throw new Error("That EPUB is locked with DRM, so Quartet cannot open it.");
+        throw new Error("That EPUB is locked with DRM, so OfficeHydra cannot open it.");
       }
     }
 
@@ -179,7 +179,7 @@
       if(body || title) chapters.push({ title, html: body });
     });
 
-    if(!chapters.length) throw new Error("That EPUB had no chapters Quartet can read.");
+    if(!chapters.length) throw new Error("That EPUB had no chapters OfficeHydra can read.");
     const titleMatch = /<dc:title\b[^>]*>([\s\S]*?)<\/dc:title>/i.exec(opf);
     return {
       title: clean(titleMatch ? titleMatch[1] : ""),

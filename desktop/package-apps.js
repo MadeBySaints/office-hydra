@@ -1,6 +1,6 @@
 "use strict";
 
-/* Builds the single portable app into dist/office/Quartet Office.exe.
+/* Builds the single portable app into dist/office/OfficeHydra.exe.
 
    Every program lives in that one window behind a tab strip, so there is one
    identity, one profile and one executable to launch.
@@ -23,9 +23,9 @@ async function packageApp(){
     publish: "never",
     targets: Platform.WINDOWS.createTarget(["portable"], Arch.x64),
     config: {
-      appId: "com.quartet." + APP.key,
+      appId: "dev.hydrasoftware.officehydra",
       productName: APP.name,
-      copyright: "Quartet Office",
+      copyright: "OfficeHydra",
       asar: true,
       files: FILES,
       extraResources: [

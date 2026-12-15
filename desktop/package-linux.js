@@ -24,9 +24,9 @@ async function packageLinux(){
     publish: "never",
     targets: Platform.LINUX.createTarget(["AppImage"], Arch.x64),
     config: {
-      appId: "com.quartet." + APP.key,
+      appId: "dev.hydrasoftware.officehydra",
       productName: APP.name,
-      copyright: "Quartet Office",
+      copyright: "OfficeHydra",
       asar: true,
       files: FILES,
       extraResources: [
@@ -38,9 +38,9 @@ async function packageLinux(){
         buildResources: "build"
       },
       linux: {
-        executableName: "quartet-office",
+        executableName: "officehydra",
         /* Link the running window to the shipped .desktop file, so the dock
-           uses the Quartet icon instead of a generic Electron one. */
+           uses the OfficeHydra icon instead of a generic Electron one. */
         syncDesktopName: true,
         icon: "assets/icons/" + APP.key + ".png",
         category: "Office",

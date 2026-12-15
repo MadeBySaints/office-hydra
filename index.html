@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quartet Office</title>
+<title>OfficeHydra</title>
 <script src="js/theme-boot.js"></script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="app">
   <aside class="rail">
-    <div class="brand">Quartet<span>office</span></div>
+    <div class="brand">Office<span>Hydra</span></div>
     <div class="rail-tabs" role="tablist" aria-label="Programs" aria-orientation="vertical">
       <button class="rail-btn active" data-app="docs" role="tab" aria-selected="true" tabindex="0" title="Docs (Ctrl+1)"><span class="dot">W</span>Docs</button>
       <button class="rail-btn" data-app="sheets" role="tab" aria-selected="false" tabindex="-1" title="Sheets (Ctrl+2)"><span class="dot">X</span>Sheets</button>
@@ -25,7 +25,7 @@
       <span>saved on this machine</span>
       <button class="rail-link" id="backup-btn" title="Download every file as one JSON backup">Back up</button>
       <button class="rail-link" id="restore-btn" title="Replace everything with a backup file">Restore</button>
-      <button class="rail-link" id="report-issue" title="Open the Quartet Office issue tracker on GitHub">Report an issue</button>
+      <button class="rail-link" id="report-issue" title="Open the OfficeHydra issue tracker on GitHub">Report an issue</button>
       <span class="theme-switch small" role="group" aria-label="Theme">
         <button data-theme-pref="light" title="Light">☀</button>
         <button data-theme-pref="system" title="Match the system theme">◐</button>
@@ -44,7 +44,7 @@
             <p>Long-form writing. Each document is a file on this machine and exports to Word, Markdown, HTML, PDF or plain text.</p>
           </div>
           <div class="home-actions">
-            <button class="tb" id="docs-open-file" title="Open a document Quartet can import">Open file</button>
+            <button class="tb" id="docs-open-file" title="Open a document OfficeHydra can import">Open file</button>
             <button class="tb" id="docs-import">Import text</button>
             <button class="tb" id="docs-import-docx" title="Import a Word .docx document">Import Word</button>
             <button class="tb primary" id="docs-new">+ New document</button>
@@ -189,7 +189,7 @@
             <p>Workbooks with formulas, tabs and charts. Charts can be dropped into Docs or Slides.</p>
           </div>
           <div class="home-actions">
-            <button class="tb" id="sheets-open-file" title="Open a workbook Quartet can import">Open file</button>
+            <button class="tb" id="sheets-open-file" title="Open a workbook OfficeHydra can import">Open file</button>
             <button class="tb" id="sheets-import">Import CSV</button>
             <button class="tb" id="sheets-import-xlsx">Import Excel</button>
             <button class="tb primary" id="sheets-new">+ New workbook</button>
@@ -311,7 +311,7 @@
             <p>Decks with present mode, speaker notes and charts from Sheets. Open a PowerPoint, ODP, PDF or image deck.</p>
           </div>
           <div class="home-actions">
-            <button class="tb" id="slides-home-open-file" title="Open a deck Quartet can import">Open file</button>
+            <button class="tb" id="slides-home-open-file" title="Open a deck OfficeHydra can import">Open file</button>
             <button class="tb" id="slides-home-import-pptx" title="Open a .pptx and turn it into an editable deck">Import PPTX</button>
             <button class="tb" id="slides-home-import-pdf" title="Import PDF text and pictures for editing; page images are the fallback">PDF pages</button>
             <button class="tb" id="slides-home-import-images" title="Turn images into image slides">Images</button>
@@ -380,7 +380,7 @@
             <button class="tb" id="slide-img-del" hidden title="Remove the chart from this slide" data-tab="insert">Remove chart</button>
             <button class="tb" id="slide-table" title="Insert a 3 × 3 table" data-tab="insert">Table</button>
             <button class="tb" id="slide-from-chart" title="Add a slide with a chart from Sheets" data-tab="insert">Chart from Sheets</button>
-            <button class="tb" id="slides-open-file" title="Open a deck Quartet can import" data-tab="insert">Open file</button>
+            <button class="tb" id="slides-open-file" title="Open a deck OfficeHydra can import" data-tab="insert">Open file</button>
             <button class="tb" id="slides-import-pptx" title="Open a .pptx and turn it into an editable deck" data-tab="insert">Import PPTX</button>
             <button class="tb" id="slide-import-pdf" title="Import PDF text and pictures for editing; page images are the fallback" data-tab="insert">PDF pages</button>
             <button class="tb" id="slide-import-images" title="Turn images into image slides" data-tab="insert">Images</button>
@@ -494,7 +494,7 @@
         <header class="connect-head">
           <div>
             <h2>Connectors</h2>
-            <p>Bring your own credentials. Quartet ships no keys, proxies nothing, and sends nothing until you press Send.</p>
+            <p>Bring your own credentials. OfficeHydra ships no keys, proxies nothing, and sends nothing until you press Send.</p>
           </div>
           <span class="connect-state" id="connect-state">Not configured</span>
         </header>
@@ -666,7 +666,7 @@
           <button class="tb" id="photo-new" title="Start a blank canvas">New</button>
           <button class="tb" id="photo-recent" title="Reopen a photo saved on this machine">Recent</button>
           <button class="tb" id="photo-batch" title="Export several open photos or saved projects">Batch</button>
-          <button class="tb" id="photo-import-project" title="Import a Quartet photo project">Import</button>
+          <button class="tb" id="photo-import-project" title="Import an OfficeHydra photo project">Import</button>
           <span class="photo-name" id="photo-name">No photo open</span>
           <span class="spacer"></span>
           <span class="photo-saved" id="photo-saved">Nothing open</span>
@@ -915,7 +915,7 @@
   <div class="bs-shell">
     <header class="bs-head">
       <div>
-        <div class="bs-app" id="bs-app">Quartet Docs</div>
+        <div class="bs-app" id="bs-app">OfficeHydra Docs</div>
         <div class="bs-file" id="bs-file">Nothing open</div>
       </div>
       <button class="tb" id="bs-close">Close</button>

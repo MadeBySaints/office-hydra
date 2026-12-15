@@ -1,9 +1,10 @@
-# Build Quartet Office from source
+# Build OfficeHydra from source
 
-Quartet Office is distributed as **source code, not prebuilt executables**.
-You build it on your own Windows or Linux PC, so the program you run was
-compiled on that machine and has no downloaded-file mark. There is no
-code-signing step.
+Most people should use the ready-made files on the
+[releases page](https://github.com/MadeBySaints/office-hydra/releases/latest). This
+guide is for building OfficeHydra yourself on a Windows or Linux PC. A program you
+build has no downloaded-file mark, so Windows usually does not show its SmartScreen
+warning, and you know exactly what you run. There is no code-signing step.
 
 ## Quick start (double-click)
 
@@ -11,12 +12,12 @@ code-signing step.
    - **Recommended:** clone with Git so Windows does not mark the script as a
      downloaded file:
      ```bash
-     git clone https://github.com/MadeBySaints/quartet-office.git
+     git clone https://github.com/MadeBySaints/office-hydra.git
      ```
    - Or use **Code → Download ZIP** on GitHub, then **Extract All** to a normal
      folder. Before extracting, right-click the ZIP → **Properties** → tick
      **Unblock** → **Apply** if Windows shows that option.
-2. Open the extracted `quartet-office` folder.
+2. Open the extracted `officehydra` folder.
 3. **Double-click `build.cmd`.**
 4. Wait for the console to finish. It runs the test suite, builds the portable
    app and builds the installer.
@@ -30,8 +31,8 @@ or Windows Smart App Control.
 
 ## Linux source build
 
-Linux is source-only: there is no installer and no published binary. Build one
-AppImage with the script:
+Linux has no installer: the release carries one AppImage, and you can build the same
+file yourself with the script:
 
 ```bash
 chmod +x build.sh
@@ -41,14 +42,14 @@ chmod +x build.sh
 The script checks for Node.js 20+ and npm (install them from
 <https://nodejs.org/en/download>), runs `npm ci`, the full test suite and
 `npm run package:linux`, then prints the AppImage path and its SHA-256. Your
-documents live in `~/.config/Quartet Office`, outside the build folder.
+documents live in `~/.config/OfficeHydra`, outside the build folder.
 
 Run the AppImage directly, or use the unpacked binary when you want console
 output:
 
 ```bash
-dist/linux/quartet-office-3.1.0-x86_64.AppImage
-dist/linux/linux-unpacked/quartet-office
+dist/linux/officehydra-3.1.0-x86_64.AppImage
+dist/linux/linux-unpacked/officehydra
 ```
 
 An AppImage needs FUSE. If the system does not have it, start the AppImage with
@@ -56,7 +57,7 @@ An AppImage needs FUSE. If the system does not have it, start the AppImage with
 
 Linux has no Start Menu entry, uninstaller or `.docx`/`.xlsx`/`.pptx` Open With
 entries; open files from inside the app. Connector credentials use the system
-keyring (`libsecret` or `gnome-keyring`). If none is available, Quartet refuses
+keyring (`libsecret` or `gnome-keyring`). If none is available, OfficeHydra refuses
 to save the credential rather than writing it in plain text.
 
 ## What the builder does
@@ -85,22 +86,22 @@ the system Node. It does not download a private Node runtime.
 
 | File | What it is |
 | --- | --- |
-| `dist\office\Quartet Office.exe` | Portable executable |
-| `dist\office\win-unpacked\Quartet Office.exe` | Unpacked Electron app |
-| `dist\installers\office\Quartet Office Setup 3.1.0.exe` | Per-user installer |
-| `dist/linux/quartet-office-3.1.0-x86_64.AppImage` | Linux source build; one file to run |
-| `dist/linux/linux-unpacked/quartet-office` | Unpacked Linux app (console output works here) |
+| `dist\office\OfficeHydra.exe` | Portable executable |
+| `dist\office\win-unpacked\OfficeHydra.exe` | Unpacked Electron app |
+| `dist\installers\office\OfficeHydra Setup 3.1.0.exe` | Per-user installer |
+| `dist/linux/officehydra-3.1.0-x86_64.AppImage` | Linux source build; one file to run |
+| `dist/linux/linux-unpacked/officehydra` | Unpacked Linux app (console output works here) |
 
-The installer creates a **Quartet Office** Start Menu entry and optional Open
+The installer creates a **OfficeHydra** Start Menu entry and optional Open
 With entries for `.docx`, `.xlsx` and `.pptx`. It does not change your default
-handler. Your documents and settings live in `%APPDATA%\Quartet Office`, outside
+handler. Your documents and settings live in `%APPDATA%\OfficeHydra`, outside
 the build folder, so rebuilding or deleting the source folder does not delete
 them. The Linux AppImage is a source build: no installer, Start Menu entry or
-file associations, and its profile is `~/.config/Quartet Office`.
+file associations, and its profile is `~/.config/OfficeHydra`.
 
 ## Verified source distribution
 
-The published v3.0.0 source ZIP was extracted into a fresh folder and built on a
+A source ZIP was extracted into a fresh folder and built on a
 clean profile with no `node` or `npm` on `PATH`. `build.cmd` downloaded the
 private Node 22.23.5 ZIP, matched the pinned SHA-256 above, ran all 101 tests,
 produced both outputs, and the packaged `--smoke` run exited 0. That clean-profile
@@ -141,13 +142,13 @@ On Linux, run `npm test` and `npm run package:linux` instead: `package` and
 Run the portable build directly:
 
 ```bash
-dist\office\win-unpacked\Quartet Office.exe
+dist\office\win-unpacked\OfficeHydra.exe
 ```
 
 Run the Linux unpacked build directly:
 
 ```bash
-dist/linux/linux-unpacked/quartet-office
+dist/linux/linux-unpacked/officehydra
 ```
 
 ## Updating
@@ -159,7 +160,7 @@ git pull
 ```
 
 Then double-click `build.cmd` again. Your profile in
-`%APPDATA%\Quartet Office` is untouched.
+`%APPDATA%\OfficeHydra` is untouched.
 
 If you used a ZIP, download the newer ZIP, extract it to a new folder, and build
 there. Do not copy an old `node_modules` or `dist` folder over a new checkout.
@@ -187,7 +188,7 @@ are stored only in the OS-encrypted profile and are never part of this repo.
 This is the downloaded-file warning, not a build failure. Close the prompt,
 open the source with `git clone` instead, or right-click the downloaded ZIP →
 **Properties** → **Unblock** before extracting. This warning is about the
-downloaded source archive; the Quartet `.exe` produced locally is not marked as
+downloaded source archive; the OfficeHydra `.exe` produced locally is not marked as
 downloaded.
 
 ### PowerShell says scripts are disabled
@@ -221,7 +222,7 @@ download is the usual cause. You can still run the portable executable.
 ### Long paths or antivirus locks
 
 Enable Windows long-path support if extraction fails, and keep the checkout in a
-short path such as `C:\src\quartet-office`. If antivirus quarantines a build
+short path such as `C:\src\officehydra`. If antivirus quarantines a build
 output, restore it only after checking the file and report the detection; do not
 disable real-time protection globally.
 
@@ -237,12 +238,12 @@ file with `--appimage-extract-and-run`.
 ### Linux: connector credentials will not save
 
 `safeStorage` needs a system keyring (`libsecret` or `gnome-keyring`). Start a
-keyring session and save the credential again. Without one, Quartet reports the
+keyring session and save the credential again. Without one, OfficeHydra reports the
 failure and does not fall back to plain text.
 
 ### Clean rebuild
 
-Close any running Quartet window, then delete `node_modules` and `dist` (and
+Close any running OfficeHydra window, then delete `node_modules` and `dist` (and
 `.build` if the Node download is suspect) and double-click `build.cmd` again.
 
 ## Reporting a build problem

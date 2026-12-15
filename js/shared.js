@@ -3,7 +3,7 @@ window.App = (function(){
 
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
-  const KEY = k => "quartet." + k;
+  const KEY = k => "officehydra." + k;
 
   /* One window holds every program behind the rail's tab strip, so switching
      tabs never opens another window. */
@@ -381,7 +381,7 @@ window.App = (function(){
   };
 
   /* ------------------------------------------------ single-file bundles */
-  /* A .quartet.json is one document, workbook or deck with its metadata. It
+  /* A .officehydra.json is one document, workbook or deck with its metadata. It
      is how a file leaves this machine without taking the whole backup. */
 
   function bundleExport(id){
@@ -391,8 +391,8 @@ window.App = (function(){
     const payload = Object.assign({}, data);
     delete payload.id;
     delete payload.kind;
-    download(meta.name.replace(/[\\/:*?"<>|]+/g, "-") + ".quartet.json",
-      JSON.stringify({ app: "quartet-file", version: 1, meta: { kind: meta.kind, name: meta.name }, data: payload }, null, 2),
+    download(meta.name.replace(/[\\/:*?"<>|]+/g, "-") + ".officehydra.json",
+      JSON.stringify({ app: "officehydra-file", version: 1, meta: { kind: meta.kind, name: meta.name }, data: payload }, null, 2),
       "application/json");
     toast("Exported " + meta.name);
   }
@@ -402,8 +402,8 @@ window.App = (function(){
     readFile(file).then(text => {
       let payload = null;
       try { payload = JSON.parse(text); } catch(e){}
-      if(!payload || payload.app !== "quartet-file" || !payload.meta || !KINDS[payload.meta.kind]){
-        toast("That isn't a Quartet file.");
+      if(!payload || payload.app !== "officehydra-file" || !payload.meta || !KINDS[payload.meta.kind]){
+        toast("That isn't an OfficeHydra file.");
         return;
       }
       const name = String(payload.meta.name || "Imported file").slice(0, 80);
@@ -431,7 +431,7 @@ window.App = (function(){
       }
       return api.save({
         html: o.html,
-        name: o.name || "Quartet document",
+        name: o.name || "OfficeHydra document",
         landscape: !!o.landscape,
         pageSize: o.pageSize || "A4",
         margins: o.margins,
@@ -891,7 +891,7 @@ window.App = (function(){
   }
 
   function fileBytes(id){
-    try { return (localStorage.getItem("quartet.file." + id) || "").length * 2; }
+    try { return (localStorage.getItem("officehydra.file." + id) || "").length * 2; }
     catch(e){ return 0; }
   }
 
@@ -994,7 +994,7 @@ window.App = (function(){
     const cfg = BACKSTAGE[bsApp];
     if(!cfg || !backstageEl) return;
     const nameEl = $("#" + cfg.nameId);
-    $("#bs-app").textContent = "Quartet " + cfg.label;
+    $("#bs-app").textContent = "OfficeHydra " + cfg.label;
     $("#bs-file").textContent = nameEl && nameEl.value ? nameEl.value : "Nothing open";
 
     const sections = [["recent", "Recent"], ["new", "New"], ["import", "Import"], ["export", "Export"], ["storage", "Storage"]];
@@ -1055,7 +1055,7 @@ window.App = (function(){
       if(cfg.importId){
         bsList.appendChild(bsButton("Choose a file…", true, () => backstageAction(cfg.importId)));
       }
-      bsList.appendChild(bsButton("Open a Quartet file (.quartet.json)", !cfg.importId, () => {
+      bsList.appendChild(bsButton("Open an OfficeHydra file (.officehydra.json)", !cfg.importId, () => {
         const input = document.createElement("input");
         input.type = "file";
         input.accept = ".json,application/json";
@@ -1073,7 +1073,7 @@ window.App = (function(){
         bsList.appendChild(bsButton(pair[1], false, () => backstageAction(pair[0])));
       });
       if(activeId){
-        bsList.appendChild(bsButton("This file as a Quartet file (.quartet.json)", false, () => {
+        bsList.appendChild(bsButton("This file as an OfficeHydra file (.officehydra.json)", false, () => {
           closeBackstage();
           bundleExport(activeId);
         }));
@@ -1337,7 +1337,7 @@ window.App = (function(){
   function setStartPreference(pref){
     if(pref !== "docs" && pref !== "last") return;
     store.set("startApp", pref);
-    toast(pref === "docs" ? "Quartet will start on Docs" : "Quartet will reopen the last program");
+    toast(pref === "docs" ? "OfficeHydra will start on Docs" : "OfficeHydra will reopen the last program");
   }
 
   /* -------------------------------------------------------- undo / redo */
@@ -1396,7 +1396,7 @@ window.App = (function(){
 
   function collectBackup(){
     return {
-      app: "quartet-office",
+      app: "officehydra",
       version: 2,
       exportedAt: new Date().toISOString(),
       files: readIndex().map(m => ({ meta: m, data: store.get(fileKey(m.id), null) }))
@@ -1404,7 +1404,7 @@ window.App = (function(){
   }
 
   function backup(){
-    download("quartet-office-" + new Date().toISOString().slice(0, 10) + ".json",
+    download("officehydra-" + new Date().toISOString().slice(0, 10) + ".json",
       JSON.stringify(collectBackup(), null, 2), "application/json");
     toast("Backup downloaded");
   }
@@ -1439,7 +1439,7 @@ window.App = (function(){
     try {
       for(let i = 0; i < localStorage.length; i++){
         const k = localStorage.key(i);
-        if(k && k.indexOf("quartet.") === 0) bytes += (k.length + (localStorage.getItem(k) || "").length) * 2;
+        if(k && k.indexOf("officehydra.") === 0) bytes += (k.length + (localStorage.getItem(k) || "").length) * 2;
       }
     } catch(e){}
     return bytes;
@@ -1449,7 +1449,7 @@ window.App = (function(){
     let payload = null;
     try { payload = JSON.parse(text); } catch(e){}
     if(!payload || !Array.isArray(payload.files)){
-      toast("That file isn't a Quartet Office backup.");
+      toast("That file isn't an OfficeHydra backup.");
       return Promise.resolve(false);
     }
     return confirm({
@@ -1584,7 +1584,7 @@ window.App = (function(){
 
   /* The public issue tracker is the only support path; never navigate the app
      window to it, and keep the URL in one place for the release docs. */
-  const ISSUE_URL = "https://github.com/MadeBySaints/quartet-office/issues/new";
+  const ISSUE_URL = "https://github.com/MadeBySaints/office-hydra/issues/new";
   const reportIssue = $("#report-issue");
   if(reportIssue) reportIssue.addEventListener("click", () => {
     if(window.desktop && window.desktop.openExternal){
@@ -1601,7 +1601,7 @@ window.App = (function(){
 
   if(DESKTOP){
     /* The page title wins over the window title, so name the one window here. */
-    document.title = "Quartet Office";
+    document.title = "OfficeHydra";
   }
 
   const landing = store.get("startApp", "last") === "docs" ? "docs" : store.get("lastApp", null);

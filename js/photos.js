@@ -18,7 +18,7 @@
     const empty = $("#photo-empty");
     if(empty){
       empty.querySelector("h2").textContent = "Photos could not start";
-      empty.querySelector("p").textContent = "The canvas engine did not load. Reinstall Quartet Office.";
+      empty.querySelector("p").textContent = "The canvas engine did not load. Reinstall OfficeHydra.";
     }
     return;
   }
@@ -36,7 +36,7 @@
   let CurvesFilter = null;
   if(F.BaseFilter && fabric.util && fabric.util.createClass){
     CurvesFilter = fabric.util.createClass(F.BaseFilter, {
-      type: "QuartetCurves",
+      type: "OfficeHydraCurves",
       initialize(options){
         this.lutR = options && options.lutR || null;
         this.lutG = options && options.lutG || null;
@@ -448,7 +448,7 @@
     };
     return {
       version: 1,
-      app: "quartet-photo",
+      app: "officehydra-photo",
       name: (tab && tab.name) || "Photo",
       w: (tab && tab.docW) || 0,
       h: (tab && tab.docH) || 0,
@@ -636,7 +636,7 @@
       const name = String(project.name || "photo").replace(/\.[a-z0-9]{1,5}$/i, "");
       const blob = new Blob([text], { type: "application/json" });
       const url = URL.createObjectURL(blob);
-      downloadDataUrl(name + ".quartet-photo.json", url);
+      downloadDataUrl(name + ".officehydra-photo.json", url);
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       toast("Project exported");
       return true;
@@ -647,8 +647,8 @@
     if(!file) return;
     App.readFile(file, "text").then(text => {
       const project = JSON.parse(text);
-      if(!project || project.app !== "quartet-photo" || !project.canvas){
-        toast("That is not a Quartet photo project.");
+      if(!project || project.app !== "officehydra-photo" || !project.canvas){
+        toast("That is not an OfficeHydra photo project.");
         return false;
       }
       return adoptProject(project, null, true).then(ok => {

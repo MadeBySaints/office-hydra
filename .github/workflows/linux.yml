@@ -37,12 +37,12 @@ jobs:
       # the Linux target packages on a clean runner and publishes the artifact.
       - name: Check the build outputs
         run: |
-          test -x dist/linux/linux-unpacked/quartet-office
+          test -x dist/linux/linux-unpacked/officehydra
           ls -l dist/linux/*.AppImage
 
       - name: Upload the AppImage
         uses: actions/upload-artifact@v4
         with:
-          name: quartet-office-linux-appimage
+          name: officehydra-linux-appimage
           path: dist/linux/*.AppImage
           if-no-files-found: error

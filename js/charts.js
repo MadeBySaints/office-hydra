@@ -394,7 +394,7 @@ window.App.Charts = (function(){
       categories: s.categories.slice(0, 500),
       refs: s.refs
     }));
-    /* Quartet's own export writes the source range in an extension, so a
+    /* OfficeHydra's own export writes the source range in an extension, so a
        round trip keeps a live chart instead of copying literal numbers. */
     const own = /<q:range\b[^>]*>([\s\S]*?)<\/q:range>/.exec(text);
     const range = own ? decodeXml(own[1]).trim() : "";
@@ -502,8 +502,8 @@ window.App.Charts = (function(){
         (series.length > 1 ? '<c:legend><c:legendPos val="b"/></c:legend>' : "")) +
       '<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>' +
       (String(range || "").trim()
-        ? '<c:extLst><c:ext uri="https://quartet.office/xlsx/chart">' +
-          '<q:range xmlns:q="https://quartet.office/xlsx/chart">' + xmlEsc(range) + "</q:range></c:ext></c:extLst>"
+        ? '<c:extLst><c:ext uri="https://hydrasoftware.dev/officehydra/xlsx/chart">' +
+          '<q:range xmlns:q="https://hydrasoftware.dev/officehydra/xlsx/chart">' + xmlEsc(range) + "</q:range></c:ext></c:extLst>"
         : "") +
       "</c:chartSpace>";
   }

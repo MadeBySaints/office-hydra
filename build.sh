@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Quartet Office from this checkout on Linux, without code signing.
+# Builds OfficeHydra from this checkout on Linux, without code signing.
 #
 # Usage:  ./build.sh      (or: bash build.sh)
 #
@@ -28,7 +28,7 @@ if [ "$major" -lt 20 ]; then
   exit 1
 fi
 
-echo "Quartet Office - local Linux source build"
+echo "OfficeHydra - local Linux source build"
 echo "Project: $(pwd)"
 echo "Nothing will be signed or published."
 
@@ -50,14 +50,14 @@ if [ -z "$appimage" ] || [ ! -f "$appimage" ]; then
   echo "The AppImage was not created in dist/linux." >&2
   exit 1
 fi
-if [ ! -x dist/linux/linux-unpacked/quartet-office ]; then
+if [ ! -x dist/linux/linux-unpacked/officehydra ]; then
   echo "The unpacked app was not created at dist/linux/linux-unpacked." >&2
   exit 1
 fi
 
 say "Build complete"
 echo "AppImage:  $appimage"
-echo "Unpacked:  dist/linux/linux-unpacked/quartet-office"
+echo "Unpacked:  dist/linux/linux-unpacked/officehydra"
 echo ""
 echo "SHA-256:"
 sha256sum "$appimage"
@@ -66,4 +66,4 @@ echo "Run it with:"
 echo "  \"$appimage\""
 echo "On a system without FUSE, use: \"$appimage\" --appimage-extract-and-run"
 echo ""
-echo "Your documents live in ~/.config/Quartet Office, independent of this folder."
+echo "Your documents live in ~/.config/OfficeHydra, independent of this folder."

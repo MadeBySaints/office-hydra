@@ -1,28 +1,45 @@
-# Quartet Office
+<p align="center">
+  <img src="assets/icons/officehydra.png" alt="OfficeHydra logo: a three-headed hydra rising over a document, a spreadsheet and a presentation" width="200">
+</p>
+
+# OfficeHydra
 
 **Docs, Sheets, Slides and Photos in one local-first desktop app.**
 
-Quartet Office is a small office suite built around a single window and a single
+OfficeHydra is a small office suite built around a single window and a single
 local profile. There is no account, no cloud sync and no telemetry. Documents,
 workbooks, decks and photo projects stay on the machine unless you explicitly
 export or share them.
 
-The production-readiness baseline includes 360 regression tests, bounded parsing
-for hostile archive paths, multi-criteria spreadsheet formulas (`SUMIFS`,
-`COUNTIFS`, and `AVERAGEIFS`), and DOCX header/footer extraction that keeps
-page furniture separate from body text. Imports remain data-only: macros and
-document actions are never executed.
-
-[Build from source](BUILDING.md) ·
+[Download](https://github.com/MadeBySaints/office-hydra/releases/latest) ·
 [Format support and limits](docs/COMPATIBILITY.md) ·
-[Report a bug](https://github.com/MadeBySaints/quartet-office/issues/new/choose) ·
+[Report a bug](https://github.com/MadeBySaints/office-hydra/issues/new/choose) ·
 [MIT licensed](LICENSE)
 
+## Download
+
+Get the newest files from the
+[latest release](https://github.com/MadeBySaints/office-hydra/releases/latest):
+
+| File | For |
+| --- | --- |
+| `OfficeHydra-Setup-<version>.exe` | Windows 10 or 11: installs for your account, no administrator rights, with Start Menu and optional Open With entries |
+| `OfficeHydra-<version>-portable.exe` | Windows: a single file you can run from anywhere, no install |
+| `officehydra-<version>-x86_64.AppImage` | Linux x64: make it executable and run it |
+| `SHA256SUMS.txt` | Checksums, so you can confirm a download is intact |
+
 > [!IMPORTANT]
-> Quartet Office is distributed as **source code**, not as a prebuilt download.
-> On Windows, double-click **`build.cmd`**. On Linux, run **`./build.sh`**. The
-> script installs the build dependencies, tests the app and builds the local
-> outputs. Nothing is code-signed, and no prebuilt binary is published.
+> The Windows files are **not code-signed**. Windows SmartScreen will probably say
+> "Windows protected your PC" the first time. Choose **More info**, then
+> **Run anyway**. Smart App Control or an antivirus program may block or flag an
+> unsigned app; if so, you can build it yourself instead (see
+> [Build it yourself](#build-it-yourself)). OfficeHydra never needs an account
+> and never sends your documents anywhere.
+
+The installer is built on GitHub from this source by
+[a public workflow](.github/workflows/release.yml), which also runs the tests, the
+packaged smoke test and an install, launch and uninstall check before it attaches
+anything to a release.
 
 ## Screenshots
 
@@ -102,9 +119,10 @@ endpoint you configure. There is no bundled key, relay or analytics service.
 
 ## Build it yourself
 
-There are **no prebuilt downloads**. The source is the distribution. Windows is
-the supported platform; Linux x64 is a source build. The detailed guide is
-[BUILDING.md](BUILDING.md).
+You do not have to: the [Download](#download) section has ready-made files. Build
+from source if you prefer to check what you run, or if Windows blocks the unsigned
+download. Windows is the supported platform; Linux x64 builds to an AppImage. The
+detailed guide is [BUILDING.md](BUILDING.md).
 
 ### What you need
 
@@ -122,7 +140,7 @@ the supported platform; Linux x64 is a source build. The detailed guide is
 
 1. **Clone** the repository:
    ```bash
-   git clone https://github.com/MadeBySaints/quartet-office.git
+   git clone https://github.com/MadeBySaints/office-hydra.git
    ```
    Or use **Code → Download ZIP**, then **Extract All**. If you downloaded a ZIP
    that Windows marks as blocked, right-click it → **Properties** → **Unblock**
@@ -137,8 +155,8 @@ the supported platform; Linux x64 is a source build. The detailed guide is
 Linux has a script instead of a double-click file:
 
 ```bash
-git clone https://github.com/MadeBySaints/quartet-office.git
-cd quartet-office
+git clone https://github.com/MadeBySaints/office-hydra.git
+cd office-hydra
 chmod +x build.sh
 ./build.sh
 ```
@@ -148,52 +166,54 @@ needs FUSE to run an AppImage; if FUSE is missing, start it with
 `--appimage-extract-and-run`. There is no installer, Start Menu entry or file
 association on Linux: run the AppImage from where you keep it, and open files
 from inside the app. Connector credentials need a system keyring (`libsecret` or
-`gnome-keyring`); without one, Quartet reports that saving failed instead of
+`gnome-keyring`); without one, OfficeHydra reports that saving failed instead of
 writing the credential in plain text.
 
 ### Build outputs
 
 | Output | Use |
 | --- | --- |
-| `dist\office\Quartet Office.exe` | Portable app; no installer |
-| `dist\office\win-unpacked\Quartet Office.exe` | Unpacked app |
-| `dist\installers\office\Quartet Office Setup 3.1.0.exe` | Per-user installer with Start Menu and optional Open With entries |
-| `dist/linux/quartet-office-3.1.0-x86_64.AppImage` | Linux source build; no installer |
-| `dist/linux/linux-unpacked/quartet-office` | Unpacked Linux app (console output works here) |
+| `dist\office\OfficeHydra.exe` | Portable app; no installer |
+| `dist\office\win-unpacked\OfficeHydra.exe` | Unpacked app |
+| `dist\installers\office\OfficeHydra Setup 3.1.0.exe` | Per-user installer with Start Menu and optional Open With entries |
+| `dist/linux/officehydra-3.1.0-x86_64.AppImage` | Linux AppImage; no installer |
+| `dist/linux/linux-unpacked/officehydra` | Unpacked Linux app (console output works here) |
 
 The installer never takes over your default document handler and keeps
-`%APPDATA%\Quartet Office` on uninstall. The portable and installed builds share
-the same profile. The Linux AppImage is a source build: no installer, no Start
-Menu entry and no Open With entries.
+`%APPDATA%\OfficeHydra` on uninstall. The portable and installed builds share
+the same profile. The Linux AppImage has no installer, no Start Menu entry and no
+Open With entries.
 
-### Why build from source?
+### About the Windows warning
 
-A locally built executable has no Mark-of-the-Web, so it normally avoids
-SmartScreen’s downloaded-file warning. The build is still **unsigned**: Windows
-cannot verify a publisher, and antivirus or Smart App Control may still warn.
-There is no certificate to buy and no signing step.
+The installer and the portable exe are **unsigned**: Windows cannot verify a
+publisher, so SmartScreen warns about a downloaded copy, and Smart App Control or
+antivirus software may as well. A copy you build yourself has no
+"downloaded from the internet" mark, so it usually avoids the SmartScreen
+warning. A code-signing certificate is a possible future step; see
+[docs/SIGNING.md](docs/SIGNING.md).
 
 ### Updating
 
-From a clone, run `git pull`, then double-click `build.cmd` on Windows or run
-`./build.sh` on Linux. If you used a ZIP, extract the newer version to a new
-folder and build there. Launch the newly built executable or AppImage. Your
-profile is separate from the build and source folders: `%APPDATA%\Quartet Office`
-on Windows, or `~/.config/Quartet Office` on Linux. Back it up from the rail
-before a major change if the files matter.
+There is no automatic updater yet. To update, download the newer installer and run
+it; it installs over the old version. If you built from source, run `git pull`,
+then double-click `build.cmd` on Windows or run `./build.sh` on Linux. Your profile
+is separate from the program and the source folder: `%APPDATA%\OfficeHydra` on
+Windows, or `~/.config/OfficeHydra` on Linux. Back it up from the rail before a
+major change if the files matter.
 
 ## Where your data lives
 
 | Data | Location |
 | --- | --- |
-| Documents, workbooks and decks | `%APPDATA%\Quartet Office\Local Storage\leveldb\` (managed by the app) |
-| Photo projects | `%APPDATA%\Quartet Office\photos\` |
-| Automatic backups (last 7) | `%APPDATA%\Quartet Office\backups\` |
-| Per-file version snapshots (last 10) | `%APPDATA%\Quartet Office\versions\` |
-| Connector credentials | `%APPDATA%\Quartet Office\connectors.json` — an OS-encrypted `safeStorage`/DPAPI envelope |
+| Documents, workbooks and decks | `%APPDATA%\OfficeHydra\Local Storage\leveldb\` (managed by the app) |
+| Photo projects | `%APPDATA%\OfficeHydra\photos\` |
+| Automatic backups (last 7) | `%APPDATA%\OfficeHydra\backups\` |
+| Per-file version snapshots (last 10) | `%APPDATA%\OfficeHydra\versions\` |
+| Connector credentials | `%APPDATA%\OfficeHydra\connectors.json` — an OS-encrypted `safeStorage`/DPAPI envelope |
 | Full JSON backup | Rail → **Back up** (downloads one file) |
 
-On Linux the profile is `~/.config/Quartet Office`; `photos/`, `backups/`,
+On Linux the profile is `~/.config/OfficeHydra`; `photos/`, `backups/`,
 `versions/` and `connectors.json` sit under it in the same way.
 
 Documents, workbooks and decks share a **64 MiB desktop storage budget**; browser
@@ -226,7 +246,7 @@ opening a public issue with details or credentials.
 
 ## Known limitations
 
-Quartet is a focused local desktop suite. It does not cover every LibreOffice
+OfficeHydra is a focused local desktop suite. It does not cover every LibreOffice
 or Microsoft Office format and feature. See the
 [compatibility matrix](docs/COMPATIBILITY.md) for format-specific fidelity and
 resource budgets.
@@ -257,12 +277,12 @@ resource budgets.
   advanced routing, custom geometry and live diagram behavior are incomplete.
 - There is no real-time collaboration, cloud storage or automatic updater yet.
   Pull the latest source and rebuild to update.
-- “Office” in the product name is descriptive; Quartet Office is not affiliated
+- “Office” in the product name is descriptive; OfficeHydra is not affiliated
   with or endorsed by Microsoft.
 
 ## Development
 
-Quartet is plain HTML/CSS/JS in an Electron shell. There is no build step for the
+OfficeHydra is plain HTML/CSS/JS in an Electron shell. There is no build step for the
 renderer and no framework.
 
 ```bash
@@ -284,7 +304,7 @@ packaging notes and troubleshooting.
 The README screenshots can be regenerated from a seeded scratch profile with:
 
 ```bash
-QUARTET_USER_DATA="$TEMP/qo-readme-shots" \
+OFFICEHYDRA_USER_DATA="$TEMP/qo-readme-shots" \
   npx electron desktop/capture-readme.js
 ```
 
@@ -293,10 +313,10 @@ This writes `docs/screenshots/{docs,sheets,slides,photos}.png`.
 ## Reporting bugs and contributing
 
 Use the **Report an issue** link in the app's rail, or open the
-[issue chooser](https://github.com/MadeBySaints/quartet-office/issues/new/choose).
+[issue chooser](https://github.com/MadeBySaints/office-hydra/issues/new/choose).
 Please include:
 
-- the Quartet Office version (currently **3.1.0**),
+- the OfficeHydra version (currently **3.1.0**),
 - your OS and version, and whether you used `build.cmd`, `build.sh` or a manual
   build,
 - clear steps to reproduce, expected and actual behavior,
@@ -311,7 +331,7 @@ a bug fix. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## License
 
-Quartet Office is released under the [MIT License](LICENSE).
+OfficeHydra is released under the [MIT License](LICENSE).
 
 Third-party notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The packaged Windows app also includes Electron's `LICENSE.electron.txt` and
@@ -322,4 +342,4 @@ Chromium's `LICENSES.chromium.html`.
 Built with [Electron](https://www.electronjs.org/) and
 [Fabric.js](https://fabricjs.com/). Fabric.js is vendored unmodified under its
 MIT license; its notice is in [vendor/fabric.LICENSE](vendor/fabric.LICENSE).
-The Quartet Office name and icon are part of this project.
+The OfficeHydra name and icon are part of this project.
