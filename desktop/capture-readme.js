@@ -129,8 +129,8 @@ app.whenReady().then(async () => {
       accent: "#c43e1c", theme: "crown", index: 1, transition: "fade", numbers: true,
       master: { bg: "", ink: "", font: "serif", title: 100, body: 100 },
       slides: [
-        { title: "OFFICEHYDRA OFFICE", body: "One window. Four programs. Yours.", notes: "Welcome.", img: "", images: [], layout: "title", builds: {} },
-        { title: "What ships in 3.0", body: "Docs that can hand a table to Sheets.\\nSheets that can hand a chart to Slides.\\nSlides that can hand an image to Docs.\\nPhotos that can do all of the above.", notes: "Keep it local.", img: "", images: [], layout: "content", builds: { body: "fade" } },
+        { title: "OFFICEHYDRA", body: "One window. Four programs. Yours.", notes: "Welcome.", img: "", images: [], layout: "title", builds: {} },
+        { title: "What ships in 3.1", body: "Docs that can hand a table to Sheets.\\nSheets that can hand a chart to Slides.\\nSlides that can hand an image to Docs.\\nPhotos that can do all of the above.", notes: "Keep it local.", img: "", images: [], layout: "content", builds: { body: "fade" } },
         { title: "Built for the desktop", body: "Offline by default.\\nBackups you can hold.\\nCredentials you own.", notes: "Close on the privacy story.", img: "", images: [], layout: "section", builds: {} }
       ]
     });
