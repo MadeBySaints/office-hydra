@@ -782,7 +782,7 @@ npm test                    # node:test → ZIP, DOCX, PPTX, formulas, migration
 
 **Packaged app, headless** (hidden windows, no dialogs):
 ```bash
-OFFICEHYDRA_USER_DATA="<temp>/qo-smoke" \
+OFFICEHYDRA_USER_DATA="<temp>/oh-smoke" \
   "dist/office/win-unpacked/OfficeHydra.exe" --smoke
 ```
 `OFFICEHYDRA_USER_DATA` gives the run its own profile, so it can start beside an

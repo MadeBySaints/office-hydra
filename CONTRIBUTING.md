@@ -26,7 +26,7 @@ To check the packaged shell, build it and run the headless smoke test:
 
 ```bash
 npm run package
-OFFICEHYDRA_USER_DATA="$TEMP/qo-smoke" \
+OFFICEHYDRA_USER_DATA="$TEMP/oh-smoke" \
   "dist/office/win-unpacked/OfficeHydra.exe" --smoke
 ```
 

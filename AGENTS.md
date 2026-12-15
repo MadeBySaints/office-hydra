@@ -203,7 +203,7 @@ For anything touching the shell, packaging or data, use the **headless smoke tes
 — it opens hidden windows, prints results, and exits with a status:
 
 ```bash
-OFFICEHYDRA_USER_DATA="$TEMP/qo-smoke" \
+OFFICEHYDRA_USER_DATA="$TEMP/oh-smoke" \
   "dist/office/win-unpacked/OfficeHydra.exe" --smoke
 ```
 
@@ -311,7 +311,7 @@ the cause):
   and can die before `whenReady`. Prefix with `env -u NODE_OPTIONS` (Git Bash).
 
 ```bash
-env -u NODE_OPTIONS OFFICEHYDRA_USER_DATA="$TEMP/qo-smoke" \
+env -u NODE_OPTIONS OFFICEHYDRA_USER_DATA="$TEMP/oh-smoke" \
   "dist/office/win-unpacked/OfficeHydra.exe" --smoke
 ```
 
@@ -733,8 +733,7 @@ Record durable decisions with the `lore_remember` tool, or run `lore remember "<
 
 ## Planning board (BoardHydra)
 
-Plans and the running log live on the BoardHydra board **OfficeHydra**, id `f6c46806e6d708cd9eb7a2f9`. Read its "Running log" card before you start, and update it when you finish a step.
-
-- API `https://boardhydra.com/api/v1`, or MCP `https://boardhydra.com/mcp`. Header `Authorization: Bearer <key>`.
-- Guide: `GET /boards/f6c46806e6d708cd9eb7a2f9/guide.md`
-- Key: in `E:\Licenses and Keys\keys and such private shit.txt`, under "OfficeHydra key for agent usage". Read only that entry. Never copy the key into this repo, a card or a chat.
+Plans and the running log live on the owner's private BoardHydra board **OfficeHydra**. Read its "Running log" card
+before you start, and update it when you finish a step. The board id, the API address and where the agent key
+is kept are in `AGENTS.local.md`, which is not committed (this repository is public); ask the owner if it is
+missing. Never copy a key into this repository, a card or a chat.
