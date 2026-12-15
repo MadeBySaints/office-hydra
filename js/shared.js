@@ -1584,7 +1584,7 @@ window.App = (function(){
 
   /* The public issue tracker is the only support path; never navigate the app
      window to it, and keep the URL in one place for the release docs. */
-  const ISSUE_URL = "https://github.com/MadeBySaints/officehydra/issues/new";
+  const ISSUE_URL = "https://github.com/MadeBySaints/office-hydra/issues/new";
   const reportIssue = $("#report-issue");
   if(reportIssue) reportIssue.addEventListener("click", () => {
     if(window.desktop && window.desktop.openExternal){

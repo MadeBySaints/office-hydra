@@ -324,11 +324,11 @@ legacy default or `UserChoice` entry only when it points at OfficeHydra's own
 ProgID. Windows can protect `UserChoice`, so that part is best-effort. A
 document opened this way arrives on the command line, `showApp()` switches to
 the matching tab, and the app imports it (`officehydra:open-associated`). Release
-3.1.0 is source-only: `build.cmd` runs `build.ps1`, which bootstraps a private
+3.1.0 ships an unsigned installer built by CI, and `build.cmd` runs `build.ps1`, which bootstraps a private
 Node 22 runtime only when Node 20+ is absent, installs from the lockfile, tests,
-and builds both targets. The outputs are unsigned but, because they are compiled
-on the user's machine, normally have no Mark-of-the-Web and avoid SmartScreen's
-downloaded-file warning. Antivirus and Smart App Control can still warn; never
+and builds both targets. The outputs are unsigned. A downloaded copy gets
+SmartScreen's warning, while one compiled on the user's machine normally has no
+Mark-of-the-Web and avoids it. Antivirus and Smart App Control can still warn; never
 promise a warning-free run. A source ZIP was built this way
 on a clean profile with no `node` or `npm` on `PATH`: the private Node 22.23.5
 runtime matched its pinned SHA-256, all 101 tests passed and the packaged
@@ -1085,7 +1085,7 @@ _Lore maintains this section. Anything outside the lore markers is left alone._
 
 ## Decisions and notes
 
-- **15 Dec 2026** — Renamed the app to OfficeHydra (2026-12-15, owner decision). No data migration and no legacy support: nothing from earlier test builds carries over. Everything is renamed, including the internal officehydra:// scheme, officehydra.* storage keys, the .officehydra.json extension, the OfficeHydra.* ProgIDs, the app id dev.hydrasoftware.officehydra and the profile folder OfficeHydra. The old-install cleanup and verify-upgrade.ps1 were removed. The logo comes from assets/icons/officehydra.png (build/make-icons.py makes office.png and office.ico). Releases stay source-only.
+- **15 Dec 2026** — Renamed the app to OfficeHydra (2026-12-15, owner decision). No data migration and no legacy support: nothing from earlier test builds carries over. Everything is renamed, including the internal officehydra:// scheme, officehydra.* storage keys, the .officehydra.json extension, the OfficeHydra.* ProgIDs, the app id dev.hydrasoftware.officehydra and the profile folder OfficeHydra. The old-install cleanup and verify-upgrade.ps1 were removed. The logo comes from assets/icons/officehydra.png (build/make-icons.py makes office.png and office.ico). Releases carry an unsigned installer built by CI (decided later the same day).
 
 ## Recent sessions
 

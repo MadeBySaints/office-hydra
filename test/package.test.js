@@ -147,7 +147,7 @@ test("the app reports bugs through the public issue tracker", () => {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   assert.match(html, /id="report-issue"[^>]*>Report an issue</);
   const shared = fs.readFileSync(path.join(ROOT, "js", "shared.js"), "utf8");
-  assert.match(shared, /github\.com\/MadeBySaints\/officehydra\/issues\/new/);
+  assert.match(shared, /github\.com\/MadeBySaints\/office-hydra\/issues\/new/);
   assert.match(shared, /window\.desktop\.openExternal\(ISSUE_URL\)/);
 });
 
@@ -235,4 +235,15 @@ test("the clean-runner workflow verifies the installer and marks the card", () =
   assert.match(verifier, /Uninstall left the Start Menu group/);
   assert.match(verifier, /\$sentinel = Join-Path \$profileDir/);
   assert.match(verifier, /Uninstall removed/);
+});
+
+test("the release workflow builds on CI and only ever makes a draft", () => {
+  const wf = fs.readFileSync(path.join(ROOT, ".github", "workflows", "release.yml"), "utf8");
+  assert.match(wf, /tags: \["v\*"\]/);
+  assert.match(wf, /gh release create/);
+  assert.match(wf, /--draft/, "a release is created as a draft for a person to publish");
+  assert.doesNotMatch(wf, /--draft=false|prerelease: false/, "CI must never publish");
+  assert.match(wf, /SHA256SUMS\.txt/, "the draft carries checksums");
+  assert.match(wf, /verify-installers\.ps1/, "the real installer is verified before it is attached");
+  assert.match(wf, /OfficeHydra-Setup-\$version\.exe/);
 });

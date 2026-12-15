@@ -1,9 +1,10 @@
 # Build OfficeHydra from source
 
-OfficeHydra is distributed as **source code, not prebuilt executables**.
-You build it on your own Windows or Linux PC, so the program you run was
-compiled on that machine and has no downloaded-file mark. There is no
-code-signing step.
+Most people should use the ready-made files on the
+[releases page](https://github.com/MadeBySaints/office-hydra/releases/latest). This
+guide is for building OfficeHydra yourself on a Windows or Linux PC. A program you
+build has no downloaded-file mark, so Windows usually does not show its SmartScreen
+warning, and you know exactly what you run. There is no code-signing step.
 
 ## Quick start (double-click)
 
@@ -11,7 +12,7 @@ code-signing step.
    - **Recommended:** clone with Git so Windows does not mark the script as a
      downloaded file:
      ```bash
-     git clone https://github.com/MadeBySaints/officehydra.git
+     git clone https://github.com/MadeBySaints/office-hydra.git
      ```
    - Or use **Code → Download ZIP** on GitHub, then **Extract All** to a normal
      folder. Before extracting, right-click the ZIP → **Properties** → tick
@@ -30,8 +31,8 @@ or Windows Smart App Control.
 
 ## Linux source build
 
-Linux is source-only: there is no installer and no published binary. Build one
-AppImage with the script:
+Linux has no installer: the release carries one AppImage, and you can build the same
+file yourself with the script:
 
 ```bash
 chmod +x build.sh

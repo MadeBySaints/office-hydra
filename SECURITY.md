@@ -11,7 +11,7 @@ privacy problem. Use GitHub's private vulnerability reporting:
 
 **Security → Report a vulnerability** in this repository, or open a private
 security advisory at
-<https://github.com/MadeBySaints/officehydra/security/advisories/new>.
+<https://github.com/MadeBySaints/office-hydra/security/advisories/new>.
 
 Include the affected version, Windows version, reproduction steps and the
 impact. Do not include real Discord tokens, webhook URLs, SMTP passwords or

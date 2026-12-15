@@ -23,9 +23,9 @@ undo/redo, per-file version history, automatic rotating backups, Photos (a Fabri
 tabs, saved and pinned projects, non-destructive crop/resize, batch export,
 groups/masks/blends, curves/levels, annotation/redaction and Docs/Slides hand-off) and BYOC
 Discord, Slack, Teams and Email (SMTP) connectors in place. VBA projects are copied
-through macro-enabled files and never executed. The source-only
-distribution is verified: a source ZIP builds with `build.cmd` on a
-clean profile with no Node installed. Windows is the supported platform; Linux
+through macro-enabled files and never executed. Releases carry an
+unsigned Windows installer, a portable exe and a Linux AppImage built by CI. A source
+ZIP also builds with `build.cmd` on a clean profile with no Node installed. Windows is the supported platform; Linux
 x64 builds from source to an AppImage with `build.sh`.
 
 ## What this is
@@ -364,13 +364,15 @@ windows and error dialogs on their desktop are disruptive. Use `--smoke`.
   without taking over the user's default handler; on uninstall the include
   removes those entries and clears a matching legacy default or `UserChoice`
   entry. Windows can protect `UserChoice`, so that cleanup is best-effort.
-- **Distribution is source-only.** `build.cmd` + `build.ps1` build the portable
-  and installer locally; `build.sh` + `package:linux` build the AppImage. The
-  release assets are not published. The outputs are still unsigned, but they
-  have no downloaded-file mark, so SmartScreen's usual download warning is
-  normally avoided. Antivirus and Smart App Control can still warn; never claim
-  every warning is gone.
-- **Linux is a source build, not an installer target.** `desktop/package-linux.js`
+- **Distribution is an unsigned installer plus source.** Pushing a `v*` tag runs
+  `.github/workflows/release.yml`: it tests, smokes, verifies the real installer
+  and attaches the installer, the portable exe, the AppImage and `SHA256SUMS.txt`
+  to a **draft** release; a person edits the notes and publishes. Electron-builder
+  itself still never publishes (`publish: "never"`). The Windows files are
+  unsigned, so SmartScreen, Smart App Control and antivirus can warn about a
+  download; never claim otherwise. `build.cmd` + `build.ps1` and `build.sh` build
+  the same outputs locally, and a local build has no downloaded-file mark.
+- **Linux is an AppImage, not an installer target.** `desktop/package-linux.js`
   makes one x64 AppImage in `dist/linux/` with `linux.icon` = the 512 px
   `assets/icons/office.png`. It ships PNG icons only, registers no file
   associations and has no Start Menu entry or uninstaller. `iconFor()` follows

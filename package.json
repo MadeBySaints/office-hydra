@@ -7,9 +7,9 @@
   "description": "Docs, Sheets, Slides and Photos in one offline desktop app, with a tab for each and BYOC Discord, Slack and Teams connectors.",
   "author": "Hydra Software",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/MadeBySaints/officehydra.git" },
-  "homepage": "https://github.com/MadeBySaints/officehydra#readme",
-  "bugs": { "url": "https://github.com/MadeBySaints/officehydra/issues" },
+  "repository": { "type": "git", "url": "https://github.com/MadeBySaints/office-hydra.git" },
+  "homepage": "https://github.com/MadeBySaints/office-hydra#readme",
+  "bugs": { "url": "https://github.com/MadeBySaints/office-hydra/issues" },
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",

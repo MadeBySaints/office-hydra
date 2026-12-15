@@ -1,10 +1,10 @@
 # Signing OfficeHydra for Windows
 
-**Status: unsigned and not used for the current distribution.** OfficeHydra
-3.1.0 is source-only, so the project publishes no executables to sign. Builds
-made with `build.cmd` use `signExecutable: false`; Smart App Control or antivirus
-software may still warn. This note is the decision guide for a future signed
-binary release; no certificate or signing account is configured in the
+**Status: the published installer is unsigned.** OfficeHydra 3.1.0 releases an
+unsigned installer and portable exe built by CI. Builds use
+`signExecutable: false`, so SmartScreen warns about a downloaded copy, and Smart
+App Control or antivirus software may too. This note is the decision guide for
+signing a future release; no certificate or signing account is configured in the
 repository.
 
 SmartScreen reputation is separate from signing. A new signed publisher can

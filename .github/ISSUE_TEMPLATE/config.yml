@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/MadeBySaints/officehydra/security/advisories/new
+    url: https://github.com/MadeBySaints/office-hydra/security/advisories/new
     about: Report a vulnerability privately; do not post credentials or exploit details in an issue.
   - name: OfficeHydra releases
-    url: https://github.com/MadeBySaints/officehydra/releases/latest
+    url: https://github.com/MadeBySaints/office-hydra/releases/latest
     about: Download the current installer or portable build.
