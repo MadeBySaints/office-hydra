@@ -2,20 +2,21 @@
 
 ## Supported versions
 
-Security fixes are provided for the current **3.0.x** release line.
+Security fixes are provided for the current **3.1.x** release line.
 
 ## Reporting a vulnerability
 
-Please do **not** open a public issue for a vulnerability, a credential leak or a
-privacy problem. Use GitHub's private vulnerability reporting:
+Please do **not** report a security problem in a public issue, a pull request or on
+Discord. Report it privately, either way:
 
-**Security → Report a vulnerability** in this repository, or open a private
-security advisory at
-<https://github.com/MadeBySaints/office-hydra/security/advisories/new>.
+- the [OfficeHydra security report form](https://hydrasoftware.dev/contact?reason=security&project=officehydra), or
+- email <officehydra-reports@hydrasoftware.dev>.
 
-Include the affected version, Windows version, reproduction steps and the
-impact. Do not include real Discord tokens, webhook URLs, SMTP passwords or
-private documents. Replace secrets with obvious placeholders.
+The full [security policy](https://hydrasoftware.dev/security) covers testing rules and safe harbor.
+
+Include the affected version, operating system, reproduction steps and the impact. Do not
+include real Discord tokens, webhook URLs, SMTP passwords or private documents. Replace
+secrets with obvious placeholders.
 
 ## Scope
 
