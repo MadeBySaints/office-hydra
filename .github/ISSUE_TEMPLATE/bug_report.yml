@@ -1,43 +1,76 @@
 name: Bug report
-description: Something in OfficeHydra is broken or behaves unexpectedly.
+description: "Something in OfficeHydra is broken or behaves unexpectedly."
 title: "[Bug]: "
-labels: ["bug"]
+labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for testing OfficeHydra. Please search existing issues first,
-        and **never paste a Discord token, webhook URL, SMTP password or private
-        document contents** here.
+        Thanks for reporting. Never paste a Discord token, webhook URL, SMTP password or private document contents.
+
+        **Do not post passwords, tokens, API keys or personal data.** Issues are public.
+
+        **Do not report security problems here.** Use the [private security form](https://hydrasoftware.dev/contact?reason=security&project=officehydra) or email officehydra-reports@hydrasoftware.dev.
   - type: input
     id: version
     attributes:
-      label: OfficeHydra version
-      description: The version is shown on the Downloads page and in the app's release notes.
+      label: "OfficeHydra version"
+      description: "Shown in the downloaded file name, for example OfficeHydra-Setup-3.1.0.exe."
       placeholder: "3.1.0"
     validations:
       required: true
   - type: dropdown
     id: build
     attributes:
-      label: Build
+      label: "Build"
       options:
-        - Installer
-        - Portable
+        - "Windows installer"
+        - "Windows portable"
+        - "Linux AppImage"
+        - "Built from source"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: "Operating system"
+      options:
+        - "Windows 11"
+        - "Windows 10"
+        - "Linux"
+        - "Other"
     validations:
       required: true
   - type: input
-    id: windows
+    id: os_version
     attributes:
-      label: Windows version
-      placeholder: "Windows 11 24H2, x64"
+      label: "OS version or distribution"
+      placeholder: "Windows 11 24H2, or Ubuntu 24.04"
+  - type: dropdown
+    id: app
+    attributes:
+      label: "Which part"
+      options:
+        - "Docs"
+        - "Sheets"
+        - "Slides"
+        - "Photos"
+        - "Connectors (Discord, Slack, Teams, email)"
+        - "Install, update or startup"
+        - "Other"
     validations:
       required: true
+  - type: input
+    id: format
+    attributes:
+      label: "File format involved"
+      description: "If opening, saving or exporting a file is affected."
+      placeholder: ".xlsx"
   - type: textarea
     id: steps
     attributes:
-      label: Steps to reproduce
-      description: The smallest sequence that shows the bug.
+      label: "Steps to reproduce"
+      description: "The smallest sequence that shows the problem."
       placeholder: |
         1. Open ...
         2. Click ...
@@ -47,28 +80,27 @@ body:
   - type: textarea
     id: expected
     attributes:
-      label: Expected behavior
+      label: "What you expected"
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: Actual behavior
+      label: "What happened"
+      description: "Include any message the app showed."
     validations:
       required: true
   - type: textarea
-    id: sample
+    id: extra
     attributes:
-      label: Screenshot or sample file
-      description: Attach a screenshot or a minimal sample if it is safe to share publicly.
-    validations:
-      required: false
+      label: "Screenshots, logs or sample files"
+      description: "Attach only a minimal sample with no private content."
   - type: checkboxes
-    id: confirm
+    id: checks
     attributes:
       label: Before submitting
       options:
-        - label: I have not included a real credential, webhook URL, SMTP password or private document.
+        - label: "I searched existing issues for the same problem."
           required: true
-        - label: I checked the latest release and did not find an existing report.
+        - label: "This report contains no passwords, tokens, personal data or security vulnerability details."
           required: true

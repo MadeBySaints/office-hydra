@@ -1,0 +1,57 @@
+name: Feature request
+description: "Suggest an improvement to OfficeHydra."
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. To talk it over first, ask on [Discord](https://discord.gg/GJAKtzWs4R).
+
+        **Do not post passwords, tokens, API keys or personal data.** Issues are public.
+
+        **Do not report security problems here.** Use the [private security form](https://hydrasoftware.dev/contact?reason=security&project=officehydra) or email officehydra-reports@hydrasoftware.dev.
+  - type: dropdown
+    id: area
+    attributes:
+      label: "Area"
+      options:
+        - "Docs"
+        - "Sheets"
+        - "Slides"
+        - "Photos"
+        - "File formats and compatibility"
+        - "Connectors"
+        - "Interface and settings"
+        - "Other"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: "What problem would this solve?"
+      description: "Describe the situation, not only the solution."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: "What would you like to happen?"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: "Alternatives you have tried"
+      description: "Other programs or workarounds."
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: "I searched existing issues and the README for this idea."
+          required: true
+        - label: "This does not add accounts, telemetry or a paid tier."
+          required: true
+        - label: "This report contains no passwords, tokens, personal data or security vulnerability details."
+          required: true
